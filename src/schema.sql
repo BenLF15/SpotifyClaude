@@ -311,3 +311,7 @@ CREATE TABLE IF NOT EXISTS shop_fill (
   items      jsonb  NOT NULL,
   PRIMARY KEY (account_id, day)
 );
+
+-- Erscheinungsjahr des Albums (für das „Hör-Alter“ im Rückblick); aus der Spotify-API bzw. per iTunes nachgeladen
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS release_year smallint;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS release_checked_at timestamptz;

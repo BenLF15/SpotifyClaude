@@ -7,6 +7,27 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07f',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🗺️', go: 'wrapped',
+        t: ['Rückblick 2026: Topo-Edition', 'Wrapped 2026: Topo edition', 'Rétro 2026 : édition Topo', 'Resumen 2026: edición Topo', 'Riepilogo 2026: edizione Topo', 'Årskrönika 2026: Topo-utgåva', 'Årets musik 2026: Topo-udgave'],
+        d: ['Höhenlinien-Look mit Kassenbon, Sammelkarten, deinem Jahr als Buch, Hörort und Hör-Alter.', 'Contour-line look with a receipt, trading cards, your year as a book, listening place and listening age.', 'Look en courbes de niveau avec ticket, cartes, ton année en livre, lieu et âge d’écoute.', 'Estilo de curvas de nivel con ticket, cartas, tu año como libro, lugar y edad musical.', 'Stile a curve di livello con scontrino, carte, il tuo anno come libro, luogo ed età d’ascolto.', 'Höjdkurvor med kvitto, samlarkort, ditt år som bok, lyssnarplats och lyssnarålder.', 'Højdekurver med kvittering, samlekort, dit år som bog, lyttested og lyttealder.'],
+      },
+      {
+        icon: '👯', go: 'wrapped',
+        t: ['Klang-Zwilling & Party', 'Sound twin & party', 'Jumeau sonore & fête', 'Gemelo sonoro y fiesta', 'Gemello sonoro e festa', 'Ljudtvilling & fest', 'Lydtvilling & fest'],
+        d: ['Finde, wer auf Spotlfy fast wie du hört, und vergleiche dein Jahr mit deinen Freunden.', 'Find who on Spotlfy listens almost like you and compare your year with friends.', 'Découvre qui écoute presque comme toi et compare ton année avec tes amis.', 'Descubre quién escucha casi como tú y compara tu año con tus amigos.', 'Scopri chi ascolta quasi come te e confronta il tuo anno con gli amici.', 'Se vem som lyssnar nästan som du och jämför ditt år med vänner.', 'Find ud af, hvem der lytter næsten som dig, og sammenlign dit år med venner.'],
+      },
+      {
+        icon: '⏳', go: 'wrapped',
+        t: ['Zeitmaschine & Hörstatus', 'Time machine & listener status', 'Machine à remonter le temps & statut', 'Máquina del tiempo y estado', 'Macchina del tempo e stato', 'Tidsmaskin & lyssnarstatus', 'Tidsmaskine & lytterstatus'],
+        d: ['Sieh, wie sich dein Geschmack über die Jahre verändert hat – und ob du eher skippst oder durchhörst.', 'See how your taste changed over the years – and whether you skip or listen through.', 'Vois comment tes goûts ont évolué – et si tu zappes ou écoutes jusqu’au bout.', 'Mira cómo cambió tu gusto con los años y si saltas o escuchas hasta el final.', 'Guarda come sono cambiati i tuoi gusti – e se salti o ascolti fino in fondo.', 'Se hur din smak förändrats – och om du skippar eller lyssnar klart.', 'Se hvordan din smag har ændret sig – og om du skipper eller lytter færdig.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07e',
     date: '2026-12-07',
     items: [

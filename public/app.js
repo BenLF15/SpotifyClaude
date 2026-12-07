@@ -3153,17 +3153,20 @@
   // Jahre bekommen nie dieselbe Edition.
   const EDITIONS = [
     { key: 'duo', tr: ['wipe', 'drop', 'wipe', 'rise'], pal: [['#ff4f8b', '#3a0d6e'], ['#ffd23f', '#ff4f00'], ['#1ed760', '#063d22'], ['#2f80ed', '#1a237e'], ['#ff8a3b', '#5b0b3a'], ['#00b894', '#0b3d5c']],
-      order: ['intro', 'quizArtist', 'artist', 'minutes', 'facts', 'song', 'countdown', 'scratch', 'rhythm', 'records', 'streak', 'outro'] },
+      order: ['intro', 'quizArtist', 'artist', 'minutes', 'facts', 'song', 'countdown', 'scratch', 'cards', 'rhythm', 'records', 'streak', 'outro'] },
     { key: 'collage', tr: ['zoom', 'spin', 'ripple', 'zoom'], pal: [['#c98b5b', '#7a4a2a'], ['#e05a47', '#7c1f1a'], ['#3f8f86', '#123f3b'], ['#d9a62e', '#7a5210'], ['#6a5acd', '#2b1f63'], ['#d76b8c', '#6b1d3a']],
-      order: ['intro', 'guessMinutes', 'minutes', 'facts', 'wall', 'artist', 'song', 'thisOrThat', 'scratch', 'first', 'outro'] },
+      order: ['intro', 'guessMinutes', 'minutes', 'facts', 'wall', 'artist', 'song', 'thisOrThat', 'book', 'scratch', 'first', 'outro'] },
     { key: 'aura', tr: ['iris', 'zoom', 'iris', 'burst'], pal: [['#1a1030', '#07040f'], ['#10202e', '#04080d'], ['#22122a', '#0a0510'], ['#0f2420', '#030a08'], ['#281a12', '#0b0603'], ['#121a33', '#05070f']],
-      order: ['intro', 'aura', 'genres', 'higherLower', 'minutes', 'quizArtist', 'artist', 'song', 'records', 'rhythm', 'outro'] },
+      order: ['intro', 'aura', 'genres', 'higherLower', 'minutes', 'quizArtist', 'artist', 'song', 'twin', 'place', 'rhythm', 'outro'] },
     { key: 'persona', tr: ['rise', 'zoom', 'spin', 'rise'], pal: [['#7b2ff7', '#f107a3'], ['#00b4d8', '#3a0ca3'], ['#ff9e00', '#ff006e'], ['#06d6a0', '#118ab2'], ['#ef476f', '#7209b7'], ['#ffd166', '#f3722c']],
-      order: ['intro', 'higherLower', 'minutes', 'facts', 'artist', 'song', 'persona', 'thisOrThat', 'records', 'streak', 'outro'] },
+      order: ['intro', 'higherLower', 'minutes', 'facts', 'artist', 'song', 'persona', 'twin', 'thisOrThat', 'records', 'streak', 'outro'] },
     { key: 'phases', tr: ['drop', 'wipe', 'rise', 'zoom'], pal: [['#f4a261', '#264653'], ['#e9c46a', '#2a9d8f'], ['#e76f51', '#3d2c5c'], ['#8ecae6', '#023047'], ['#b5e48c', '#1e6091'], ['#ffafcc', '#5a189a']],
-      order: ['intro', 'guessMinutes', 'minutes', 'facts', 'phases', 'artist', 'countdown', 'scratch', 'onRepeat', 'records', 'outro'] },
+      order: ['intro', 'guessMinutes', 'minutes', 'timeMachine', 'phases', 'artist', 'countdown', 'scratch', 'onRepeat', 'records', 'outro'] },
     { key: 'arcade', tr: ['burst', 'wipe', 'spin', 'drop'], pal: [['#0b0f2b', '#020309'], ['#12052a', '#030108'], ['#04201a', '#010806'], ['#200a14', '#080205'], ['#0a1a2e', '#02050a'], ['#1d1405', '#070401']],
-      order: ['intro', 'higherLower', 'minutes', 'quizArtist', 'artist', 'song', 'scratch', 'onRepeat', 'records', 'rhythm', 'streak', 'outro'] },
+      order: ['intro', 'higherLower', 'minutes', 'quizArtist', 'artist', 'song', 'cards', 'party', 'onRepeat', 'records', 'streak', 'outro'] },
+    // Topo (2026): Höhenlinien wie auf einer Landkarte – mit allem, was 2026 neu ist
+    { key: 'topo', tr: ['rise', 'zoom', 'wipe', 'iris'], pal: [['#5a8f5a', '#1d2b1d']],
+      order: ['intro', 'first', 'guessMinutes', 'minutes', 'receipt', 'artist', 'cards', 'song', 'place', 'persona', 'twin', 'age', 'book', 'timeMachine', 'party', 'outro'] },
   ];
   const hexHue = (hex) => {
     const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(String(hex || ''));
@@ -3185,6 +3188,7 @@
       persona: [c(h, 90, 55), c(h2 ?? h + 70, 85, 38), c(h3 ?? h + 180, 90, 66)],
       phases: [c(h, 68, 62), c(h2 ?? h + 25, 55, 22), c(h3 ?? h - 30, 80, 78)],
       arcade: [c(h, 70, 13), c(h2 ?? h + 20, 60, 4), c(h3 ?? h, 100, 62)],
+      topo: [c(h, 52, 40), c(h2 ?? h + 35, 48, 14), c(h3 ?? h - 25, 85, 72)],
     }[ed] || [c(h, 80, 50), c(h + 40, 70, 20), c(h + 180, 90, 65)];
     return `--b1:${T[0]};--b2:${T[1]};--b3:${T[2]}`;
   }
@@ -3222,7 +3226,8 @@
     return p;
   }
 
-  const editionOf = (year) => EDITIONS[(((year - 2016) % EDITIONS.length) + EDITIONS.length) % EDITIONS.length];
+  // 2026 bekommt die Topo-Edition; alle anderen Jahre wechseln reihum durch die übrigen sechs
+  const editionOf = (year) => (year === 2026 ? EDITIONS.find((e) => e.key === 'topo') : EDITIONS[(((year - 2016) % 6) + 6) % 6]);
   // feste „Zufallszahlen“ je Jahr (gleiche Reihenfolge bei jedem Abspielen)
   const seeded = (year, k) => { const v = Math.sin(year * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
   const shuffleBy = (list, year, k) => list.map((x, i) => [seeded(year, k + i * 7.3), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
@@ -3287,14 +3292,19 @@
       const explorer = (d.newArtists || 0) / Math.max(1, d.artists) >= 0.2;
       const variety = a1 ? a1.minutes / Math.max(1, d.minutes) < 0.15 : true;
       const repeat = d.plays / Math.max(1, d.tracks) >= 6;
-      const type = explorer ? (variety ? 'globetrotter' : 'trendscout') : (variety ? 'connoisseur' : 'superfan');
+      const skip = d.skipRate;
+      let type = explorer ? (variety ? 'globetrotter' : 'trendscout') : (variety ? 'connoisseur' : 'superfan');
+      if (skip != null && skip >= 0.35) type = 'zapper';
+      else if (skip != null && skip <= 0.06 && repeat) type = 'albumist';
       const traits = [explorer ? 'explorer' : 'habit', variety ? 'variety' : 'focus', night >= 0.22 ? 'night' : 'day', repeat ? 'repeat' : 'mix'];
+      if (skip != null) traits.push(skip >= 0.2 ? 'skip' : 'full');
       const code = traits.map((x) => t(`trait.${x}`)[0].toUpperCase()).join('');
       X.persona = { cls: 'st-persona', interactive: true, flip: true, track: choose(mus.discovery, tracks[3], tracks[1]), html: `<p class="st-kicker">${esc(t('story.personaKicker', { year: d.year }))}</p>
         <button type="button" class="st-int st-pcard" data-st-flip aria-label="${esc(t('story.personaTap'))}">
           <span class="st-pface front"><b>?</b><small>${esc(t('story.personaTap'))}</small></span>
           <span class="st-pface back"><em>${esc(code)}</em><b>${esc(t(`persona.${type}`))}</b><small>${esc(t(`persona.${type}.d`))}</small>
-          <span class="st-traits">${traits.map((x) => `<i>${esc(t(`trait.${x}`))}</i>`).join('')}</span></span>
+          <span class="st-traits">${traits.map((x) => `<i>${esc(t(`trait.${x}`))}</i>`).join('')}</span>
+          ${skip != null ? `<span class="st-skip">${esc(t('story.skipRate', { p: Math.round(skip * 100) }))}</span>` : ''}</span>
         </button>` };
     }
     // Musik-Phasen
@@ -3354,6 +3364,120 @@
       if (d.streak?.len) tiles.push(`<div class="st-rec" style="--i:3"><span>🔥 ${esc(t('story.streakKicker'))}</span><b>${esc(tn('unit.day', d.streak.len, { n: fmt(d.streak.len) }))}</b></div>`);
       if (tiles.length >= 2) X.records = { cls: 'st-records', ms: 8000, track: choose(no, tracks[4], tracks[2]), html: `<p class="st-kicker">${esc(t('story.recordsKicker'))}</p><div class="st-recs">${tiles.join('')}</div>` };
     }
+    // Kassenbon: Top-Künstler, Top-Song, Top-Genre, Monat für Monat und die Summe – wird „ausgedruckt“
+    if (d.topArtists.length) {
+      const rc = d.receipt || { artist: [] };
+      const mx = Math.max(1, ...rc.artist);
+      const line = (l, r) => `<div class="rc-line"><span>${esc(l)}</span><i></i><b>${esc(r)}</b></div>`;
+      X.receipt = { cls: 'st-receipt-s', ms: 9000, track: choose(tracks[1], s1), html: `<p class="st-kicker">${esc(t('story.receiptKicker'))}</p>
+        <div class="st-receipt"><div class="rc-paper">
+          <p class="rc-head">SPOTLFY ★ ${d.year}</p><p class="rc-sub">${esc(dateFmt.format(new Date(d.year, 11, 31)))} · #${String(d.plays).padStart(6, '0')}</p>
+          <div class="rc-sep"></div>
+          ${d.topArtists.slice(0, 5).map((x, i) => line(`${i + 1} ${x.name}`, `${fmt(x.minutes)} ${t('unit.min')}`)).join('')}
+          <div class="rc-sep"></div>
+          ${s1 ? line(`♪ ${s1.name}`, `${fmt(s1.plays)}×`) : ''}
+          ${d.genres[0] ? line(`◆ ${genreName(d.genres[0].genre)}`, `${Math.round(d.genres[0].share * 100)} %`) : ''}
+          <p class="rc-label">${esc(t('story.receiptMonths'))} · ${esc(a1.name)}</p>
+          <div class="rc-bars">${rc.artist.map((v, i) => `<i style="--h:${Math.max(4, (v / mx) * 100)}%" title="${esc(monthName(i + 1, 'short'))}"></i>`).join('')}</div>
+          <div class="rc-sep dbl"></div>
+          ${line(t('story.receiptTotal'), `${fmt(d.minutes)} ${t('unit.min')}`)}
+          <div class="rc-code" aria-hidden="true"></div><p class="rc-thanks">${esc(t('story.receiptThanks'))}</p>
+        </div></div>` };
+    }
+    // Sammelkarten der Top-Künstler: von #5 bis zur mythischen #1 durchtippen
+    if (d.topArtists.length >= 2) {
+      const R5 = ['mythic', 'legendary', 'epic', 'rare', 'common'];
+      const list = d.topArtists.slice(0, 5);
+      X.cards = { cls: 'st-cards-s', interactive: true, deck: list.length, track: choose(mus.artist, tracks[2], s1), html: `<p class="st-kicker">${esc(t('story.cardsKicker'))}</p>
+        <div class="st-int st-deck" data-st-deck>${list.map((x, i) => {
+          const c = (d.cards || {})[String(x.name).toLowerCase()] || {};
+          const nightPct = c.plays ? Math.round((c.nightPlays / c.plays) * 100) : null;
+          return `<div class="st-tcard r-${R5[i]}" style="--i:${i};--n:${list.length}">
+            <div class="tc-top"><span class="tc-rank">#${i + 1}</span>${rarityBadge(R5[i])}</div>
+            <div class="tc-img">${imgOrPlaceholder(x.image, x.name)}</div>
+            <b class="tc-name">${esc(x.name)}</b>
+            <dl class="tc-stats"><div><dt>${esc(t('card.minutes'))}</dt><dd>${fmt(x.minutes)}</dd></div><div><dt>${esc(t('card.plays'))}</dt><dd>${fmt(c.plays ?? x.plays ?? 0)}</dd></div>
+              ${c.songs ? `<div><dt>${esc(t('card.songs'))}</dt><dd>${fmt(c.songs)}</dd></div>` : ''}${c.bestMonth ? `<div><dt>${esc(t('card.bestMonth'))}</dt><dd>${esc(monthName(c.bestMonth, 'short'))}</dd></div>` : ''}
+              ${nightPct != null ? `<div><dt>${esc(t('card.night'))}</dt><dd>${nightPct} %</dd></div>` : ''}</dl></div>`;
+        }).join('')}</div>
+        <p class="st-hint">${esc(t('story.cardsHint'))}</p>` };
+    }
+    // Dein Jahr als Buch
+    {
+      const ph = d.peakHour;
+      const tod = ph < 5 || ph >= 23 ? 'night' : ph < 11 ? 'morning' : ph < 18 ? 'day' : 'evening';
+      const explorer = (d.newArtists || 0) / Math.max(1, d.artists) >= 0.2;
+      const chapters = (d.monthly || []).filter((v) => v > 0).length || 12;
+      const g = d.genres[0] ? genreName(d.genres[0].genre) : 'Pop';
+      X.book = { cls: 'st-book-s', track: choose(tracks[3], mus.genre), html: `<p class="st-kicker">${esc(t('story.bookKicker'))}</p>
+        <div class="st-book"><div class="bk-spine"></div><div class="bk-cover">
+          <span class="bk-orn" aria-hidden="true">✦</span>
+          <b class="bk-title">${esc(t(`book.${tod}.${explorer ? 'explorer' : 'loyal'}`))}</b>
+          <span class="bk-sub">${esc(t('book.sub', { genre: g, n: chapters }))}</span>
+          <span class="bk-by">${esc(t('book.by', { name: state.account?.username || '' }))}</span>
+        </div></div>` };
+    }
+    // Hörort: wo deine Musik „spielt“ – aus Hauptzeit, Wochenende, Sommer und Genre
+    {
+      const wd = d.weekdays || [];
+      const tot = wd.reduce((a, v) => a + v, 0) || 1;
+      const weekend = ((wd[5] || 0) + (wd[6] || 0)) / tot;
+      const ph = d.peakHour;
+      const g0 = String(d.genres[0]?.genre || '').toLowerCase();
+      const calm = /jazz|klassik|classical|ambient|lo-?fi|soundtrack/.test(g0);
+      const party = /electronic|dance|hip-hop|latin/.test(g0);
+      const summer = [6, 7, 8].includes(d.topMonth);
+      let place = 'library';
+      if (ph < 5 || ph >= 23) place = party && weekend > 0.3 ? 'club' : 'diner';
+      else if (summer && /latin|pop|reggae/.test(g0)) place = 'beach';
+      else if (ph < 10) place = weekend < 0.25 ? 'commute' : 'shower';
+      else if (ph >= 18) place = party ? 'kitchen' : 'kitchen';
+      else if (ph >= 16 && weekend < 0.25) place = 'commute';
+      else place = calm ? 'library' : weekend > 0.32 ? 'roadtrip' : 'library';
+      const ICON = { diner: '🍔', shower: '🚿', commute: '🚆', roadtrip: '🚗', library: '📚', club: '🪩', kitchen: '🎉', beach: '🏖️' };
+      X.place = { cls: `st-place-s pl-${place}`, placeKey: place, track: choose(tracks[4], tracks[2]), html: `<p class="st-kicker">${esc(t('story.placeKicker', { year: d.year }))}</p>
+        <div class="st-place"><span class="pl-ico" aria-hidden="true">${ICON[place]}</span><span class="pl-ring"></span></div>
+        <h2>${esc(t(`place.${place}`))}</h2><p class="st-text">${esc(t(`place.${place}.d`))}</p>` };
+    }
+    // Zeitmaschine: alle Jahre im Vergleich
+    if ((d.timeMachine || []).length >= 2) {
+      const tm = d.timeMachine.slice(-6);
+      const mxm = Math.max(1, ...tm.map((x) => x.minutes));
+      X.timeMachine = { cls: 'st-tm-s', ms: 8500, track: choose(tracks[2], s1), html: `<p class="st-kicker">${esc(t('story.tmKicker'))}</p><h2>${esc(t('story.tmTitle'))}</h2>
+        <div class="st-tm">${tm.map((x, i) => `<div class="tm-y${x.year === d.year ? ' now' : ''}" style="--i:${i};--h:${Math.max(8, (x.minutes / mxm) * 100)}%">
+          <div class="tm-img">${imgOrPlaceholder(x.image, x.artist)}</div><b>${esc(x.artist)}</b>${x.genre ? `<small>${esc(genreName(x.genre))}</small>` : ''}
+          <div class="tm-bar"><i></i></div><span class="tm-min">${fmt(x.minutes)}</span><em>${x.year}</em></div>`).join('')}</div>` };
+    }
+    // Klang-Zwilling
+    if (d.twin) {
+      const tw = d.twin;
+      X.twin = { cls: 'st-twin-s', track: choose(tracks[3], tracks[1]), html: `<p class="st-kicker">${esc(t('story.twinKicker'))}</p>
+        <div class="st-twin"><span class="tw-a">${(initials(state.account?.username || '?'))}</span><span class="tw-b">${tw.friend ? (initials(tw.name)) : '?'}</span><span class="tw-m"><b class="st-num" data-count="${tw.match}">0</b>%</span></div>
+        <h2>${esc(tw.friend ? t('story.twinFriend', { name: tw.name }) : t('story.twinAnon'))}</h2>
+        <p class="st-text">${esc(t('story.twinMatch', { p: tw.match }))}</p>
+        ${tw.shared?.length ? `<p class="st-tw-l">${esc(t('story.twinShared'))}</p><div class="st-chips">${tw.shared.map((x, i) => `<span style="--i:${i}">${esc(x)}</span>`).join('')}</div>` : ''}` };
+    }
+    // Rückblick-Party mit Freunden
+    if ((d.party || []).length >= 2) {
+      const people = d.party.slice(0, 5);
+      const best = people[0];
+      const mxp = Math.max(1, best.minutes);
+      const opts = shuffleBy(people.slice(0, 4), d.year, 21);
+      const nm = (x) => (x.me ? t('story.partyYou') : x.name);
+      X.party = { cls: 'st-party-s', interactive: true, answer: String(best.id), answerText: t('story.wrong', { name: nm(best) }), track: choose(tracks[0], s1), html: `<p class="st-kicker">${esc(t('story.partyKicker'))} 🎉</p>
+        <h2>${esc(t('story.partyQ', { year: d.year }))}</h2>
+        <div class="st-int st-opts grid party">${opts.map((x) => opt(String(x.id), `<span class="pt-av">${(initials(x.name))}</span><b>${esc(nm(x))}</b>`)).join('')}</div>
+        <p class="st-result" aria-live="polite"></p>
+        <div class="st-board">${people.map((x, i) => `<div class="pb-row${x.me ? ' me' : ''}" style="--i:${i};--w:${Math.max(6, (x.minutes / mxp) * 100)}%"><span>${i + 1}. ${esc(nm(x))}</span><i><b></b></i><em>${fmt(x.minutes)}</em></div>`).join('')}</div>` };
+    }
+    // Hör-Alter
+    if (d.listeningAge) {
+      const la = d.listeningAge;
+      X.age = { cls: 'st-age-s', track: choose(tracks[4], tracks[2]), html: `<p class="st-kicker">${esc(t('story.ageKicker'))}</p>
+        <div class="st-age"><div class="st-num" data-count="${la.age}">0</div><span>${esc(t('story.ageYears'))}</span></div>
+        <h2>${esc(t('story.ageText', { age: la.age }))}</h2><p class="st-text">${esc(t('story.ageSub', { y: la.median }))}</p>` };
+    }
+
     // Trommelwirbel: Nr. 1 Künstler und Song werden erst nach einer kurzen Spannungspause enthüllt
     for (const [k, key] of [['artist', 'story.teaseArtist'], ['song', 'story.teaseSong']]) {
       const s = by[k];
@@ -3388,6 +3512,14 @@
       records: { h: 250, h3: 45 },
       facts: { h: seasonHue(d.topMonth) + 150 },
       higherLower: { h: d.minutes >= (d.previousYearMinutes || 0) ? 140 : 350 },
+      receipt: { h: 38, h3: 48 },
+      cards: { h: hueOfName(a1?.name) + 30, h3: 45 },
+      book: { h: (gHue(d.genres[0]) ?? 0) + 20, h3: 42 },
+      place: { h: { diner: 330, shower: 195, commute: 222, roadtrip: 28, library: 34, club: 282, kitchen: 12, beach: 44 }[X.place?.placeKey] ?? 200 },
+      timeMachine: { h: 205, h3: 50 },
+      twin: { h: 300, h3: 190 },
+      party: { h: 48, h3: 320 },
+      age: { h: 262, h3: 30 },
       outro: { h: baseHue + 60, h3: hueOfName(a1?.name) },
     };
     out.forEach((s, i) => {
@@ -3759,6 +3891,14 @@
       const next = [...$$('.st-card.hid', rv)].pop(); // von #5 nach #1
       if (next) { next.classList.remove('hid'); next.classList.add('shown'); navigator.vibrate?.(8); }
       if (!$('.st-card.hid', rv)) { slide.classList.add('answered'); confetti(slide, 30); storyAnswered(); }
+      return true;
+    }
+    const dk = e.target.closest('[data-st-deck]');
+    if (dk && !cur.answered) {
+      const top = [...$$('.st-tcard:not(.gone)', dk)].pop();
+      if (top) { top.classList.add('gone'); navigator.vibrate?.(8); }
+      const left = $$('.st-tcard:not(.gone)', dk);
+      if (left.length === 1) { slide.classList.add('answered'); left[0].classList.add('final'); confetti(slide, 46); storyAnswered(); }
       return true;
     }
     const fl = e.target.closest('[data-st-flip]');

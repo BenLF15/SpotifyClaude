@@ -66,6 +66,99 @@ async function storyMusic(args, { artist, genre, month, discovery }) {
   return { artist: byArtist, genre: byGenre, month: byMonth, discovery: byDiscovery, night };
 }
 
+/** Zeitmaschine: je Jahr mit Daten Minuten, Top-Künstler (mit Bild) und Top-Genre. */
+async function timeMachineFor(userId, tz) {
+  const { rows } = await query(
+    `WITH p AS (
+       SELECT extract(year FROM pl.played_at AT TIME ZONE $1)::int AS y, pl.ms_played, t.artist_names[1] AS artist, t.artist_ids[1] AS artist_id
+         FROM plays pl JOIN tracks t ON t.id = pl.track_id WHERE pl.user_id = $2
+     ),
+     yr AS (SELECT y, sum(ms_played) AS ms FROM p GROUP BY y),
+     ar AS (SELECT y, min(artist) AS name, (array_agg(artist_id) FILTER (WHERE artist_id IS NOT NULL))[1] AS id,
+                   row_number() OVER (PARTITION BY y ORDER BY sum(ms_played) DESC) AS rn
+              FROM p GROUP BY y, lower(artist)),
+     ge AS (SELECT p.y, g.main_genre AS genre, row_number() OVER (PARTITION BY p.y ORDER BY sum(p.ms_played) DESC) AS rn
+              FROM p JOIN artist_genres g ON g.name_key = lower(p.artist) WHERE g.main_genre IS NOT NULL GROUP BY p.y, g.main_genre)
+     SELECT yr.y AS year, round(yr.ms / 60000.0)::int AS minutes, ar.name AS artist, ai.image_url AS image, ge.genre
+       FROM yr JOIN ar ON ar.y = yr.y AND ar.rn = 1 ${ARTIST_LOOKUP('ar.name', 'ar.id')}
+       LEFT JOIN ge ON ge.y = yr.y AND ge.rn = 1
+      ORDER BY yr.y`,
+    [tz, userId],
+  );
+  return rows;
+}
+
+/**
+ * Klang-Zwilling: der Spotlfy-Nutzer mit dem ähnlichsten Geschmack im Jahr (Kosinus-Ähnlichkeit über die
+ * Hörminuten je Künstler). Andere Nutzer bleiben anonym – außer es ist ein bestätigter Freund.
+ */
+async function audioTwin(userId, year, tz) {
+  const { rows } = await query(
+    `WITH p AS (
+       SELECT pl.user_id AS u, lower(t.artist_names[1]) AS k, min(t.artist_names[1]) AS name, sum(pl.ms_played)::float AS ms
+         FROM plays pl JOIN tracks t ON t.id = pl.track_id
+        WHERE pl.played_at >= (make_date($2::int, 1, 1)::timestamp AT TIME ZONE $1)
+          AND pl.played_at <  (make_date($2::int + 1, 1, 1)::timestamp AT TIME ZONE $1)
+        GROUP BY 1, 2
+     ),
+     top AS (SELECT *, row_number() OVER (PARTITION BY u ORDER BY ms DESC) AS rn FROM p),
+     v AS (SELECT u, k, name, ms FROM top WHERE rn <= 60),
+     norm AS (SELECT u, sqrt(sum(ms * ms)) AS n FROM v GROUP BY u),
+     sim AS (
+       SELECT b.u, sum(a.ms * b.ms) / (na.n * nb.n) AS cos,
+              (array_agg(a.name ORDER BY a.ms * b.ms DESC))[1:3] AS shared
+         FROM v a JOIN v b ON b.k = a.k AND b.u <> a.u
+         JOIN norm na ON na.u = a.u JOIN norm nb ON nb.u = b.u
+        WHERE a.u = $3 GROUP BY b.u, na.n, nb.n
+     )
+     SELECT sim.u, sim.cos, sim.shared, acc.id AS account_id, acc.username
+       FROM sim LEFT JOIN accounts acc ON acc.spotify_user_id = sim.u
+      ORDER BY sim.cos DESC LIMIT 1`,
+    [tz, year, userId],
+  );
+  const r = rows[0];
+  if (!r || !(r.cos > 0.05)) return null;
+  const { rows: me } = await query('SELECT id FROM accounts WHERE spotify_user_id = $1', [userId]);
+  let name = null;
+  if (me[0] && r.account_id) {
+    const f = await query(
+      `SELECT 1 FROM friendships WHERE status = 'accepted' AND ((requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1))`,
+      [me[0].id, r.account_id],
+    );
+    if (f.rows.length) name = r.username;
+  }
+  return { match: Math.round(r.cos * 100), shared: r.shared || [], friend: Boolean(name), name };
+}
+
+/** Rückblick-Party: Hörminuten und Top-Künstler des Jahres im Vergleich mit den Freunden. */
+async function wrappedParty(userId, year, tz) {
+  const { rows: me } = await query('SELECT id, username FROM accounts WHERE spotify_user_id = $1', [userId]);
+  if (!me[0]) return null;
+  const { rows } = await query(
+    `WITH people AS (
+       SELECT a.id, a.username, a.spotify_user_id AS u, (a.id = $1) AS me FROM accounts a WHERE a.id = $1
+       UNION
+       SELECT a.id, a.username, a.spotify_user_id, false FROM friendships f
+         JOIN accounts a ON a.id = CASE WHEN f.requester_id = $1 THEN f.addressee_id ELSE f.requester_id END
+        WHERE f.status = 'accepted' AND (f.requester_id = $1 OR f.addressee_id = $1)
+     ),
+     p AS (
+       SELECT pl.user_id AS u, t.artist_names[1] AS artist, pl.ms_played FROM plays pl JOIN tracks t ON t.id = pl.track_id
+        WHERE pl.user_id IN (SELECT u FROM people WHERE u IS NOT NULL)
+          AND pl.played_at >= (make_date($2::int, 1, 1)::timestamp AT TIME ZONE $3)
+          AND pl.played_at <  (make_date($2::int + 1, 1, 1)::timestamp AT TIME ZONE $3)
+     ),
+     tot AS (SELECT u, round(sum(ms_played) / 60000.0)::int AS minutes FROM p GROUP BY u),
+     ta AS (SELECT u, min(artist) AS artist, row_number() OVER (PARTITION BY u ORDER BY sum(ms_played) DESC) AS rn FROM p GROUP BY u, lower(artist))
+     SELECT people.id, people.username, people.me, COALESCE(tot.minutes, 0) AS minutes, ta.artist
+       FROM people LEFT JOIN tot ON tot.u = people.u LEFT JOIN ta ON ta.u = people.u AND ta.rn = 1
+      ORDER BY minutes DESC`,
+    [me[0].id, year, tz],
+  );
+  const list = rows.filter((r) => r.me || r.minutes > 0);
+  return list.length >= 2 ? list.map((r) => ({ id: Number(r.id), name: r.username, me: r.me, minutes: r.minutes, artist: r.artist })) : null;
+}
+
 export async function wrapped(userId, year) {
   const args = [TZ(), userId, year];
   const [tot, arts, trks, months, hours, dows, daily, fresh, gen, first, prev] = await Promise.all([
@@ -143,7 +236,7 @@ export async function wrapped(userId, year) {
   const topMonth = monthly.indexOf(Math.max(...monthly)) + 1;
   // Musik-Phasen (Jan–Apr, Mai–Aug, Sep–Dez): jeweils meistgehörter Künstler + Song
   // und „Dauerschleife“: der Song mit den meisten Plays an einem einzigen Tag
-  const [phaseRows, repeatRow, nightRow] = await Promise.all([
+  const [phaseRows, repeatRow, nightRow, monthTop, cards, skipRow, ageRow] = await Promise.all([
     query(
       `WITH ${YEAR_CTE},
        ph AS (SELECT ((extract(month FROM lt)::int - 1) / 4) AS ph, artist, artist_id, track_id, ms_played FROM p),
@@ -178,6 +271,46 @@ export async function wrapped(userId, year) {
         ORDER BY p.lt::time DESC LIMIT 1`,
       args,
     ),
+    // Kassenbon: Minuten je Monat für Top-Künstler und Top-Song
+    query(
+      `WITH ${YEAR_CTE},
+       ta AS (SELECT lower(artist) AS k FROM p GROUP BY 1 ORDER BY sum(ms_played) DESC LIMIT 1),
+       tt AS (SELECT track_id FROM p GROUP BY 1 ORDER BY count(*) DESC, sum(ms_played) DESC LIMIT 1)
+       SELECT extract(month FROM lt)::int AS m,
+              round(sum(ms_played) FILTER (WHERE lower(artist) = (SELECT k FROM ta)) / 60000.0)::int AS artist,
+              round(sum(ms_played) FILTER (WHERE track_id = (SELECT track_id FROM tt)) / 60000.0)::int AS track
+         FROM p GROUP BY 1 ORDER BY 1`,
+      args,
+    ),
+    // Sammelkarten: Werte der Top-5-Künstler (Songs, Plays, bester Monat, erstes Hören im Jahr)
+    query(
+      `WITH ${YEAR_CTE},
+       top AS (SELECT lower(artist) AS k FROM p GROUP BY 1 ORDER BY sum(ms_played) DESC LIMIT 5),
+       mon AS (SELECT lower(artist) AS k, extract(month FROM lt)::int AS m, sum(ms_played) AS ms,
+                      row_number() OVER (PARTITION BY lower(artist) ORDER BY sum(ms_played) DESC) AS rn
+                 FROM p WHERE lower(artist) IN (SELECT k FROM top) GROUP BY 1, 2),
+       agg AS (SELECT lower(p.artist) AS k, count(*) AS plays, count(DISTINCT p.track_id) AS songs,
+                      to_char(min(p.lt), 'YYYY-MM-DD') AS first_day,
+                      count(*) FILTER (WHERE extract(hour FROM p.lt) >= 22 OR extract(hour FROM p.lt) < 5) AS night_plays
+                 FROM p WHERE lower(p.artist) IN (SELECT k FROM top) GROUP BY lower(p.artist))
+       SELECT agg.*, mon.m AS best_month FROM agg LEFT JOIN mon ON mon.k = agg.k AND mon.rn = 1`,
+      args,
+    ),
+    // Hörstatus: Anteil übersprungener Songs (weniger als 30 Sekunden gehört)
+    query(`WITH ${YEAR_CTE} SELECT count(*) FILTER (WHERE ms_played < 30000)::float / NULLIF(count(*), 0) AS skip FROM p`, args),
+    // Hör-Alter: gewichteter Median des Erscheinungsjahres + Abdeckung
+    query(
+      `WITH ${YEAR_CTE}
+       SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY t.release_year) FILTER (WHERE t.release_year IS NOT NULL) AS median,
+              sum(p.ms_played) FILTER (WHERE t.release_year IS NOT NULL)::float / NULLIF(sum(p.ms_played), 0) AS coverage
+         FROM p JOIN tracks t ON t.id = p.track_id`,
+      args,
+    ),
+  ]);
+  const [timeMachine, twin, party] = await Promise.all([
+    timeMachineFor(userId, TZ()),
+    audioTwin(userId, year, TZ()),
+    wrappedParty(userId, year, TZ()),
   ]);
   const music = await storyMusic(args, {
     artist: arts.rows[0]?.name, genre: gen.rows[0]?.genre, month: topMonth, discovery: f.name,
@@ -212,6 +345,22 @@ export async function wrapped(userId, year) {
     })),
     onRepeat: repeatRow.rows[0] ? { ...repeatRow.rows[0], plays: Number(repeatRow.rows[0].plays) } : null,
     nightOwl: nightRow.rows[0] ? { ...nightRow.rows[0], nights: Number(nightRow.rows[0].nights) } : null,
+    receipt: (() => {
+      const a = Array(12).fill(0); const tr = Array(12).fill(0);
+      for (const r of monthTop.rows) { a[r.m - 1] = r.artist || 0; tr[r.m - 1] = r.track || 0; }
+      return { artist: a, track: tr };
+    })(),
+    cards: Object.fromEntries(cards.rows.map((r) => [r.k, { plays: Number(r.plays), songs: Number(r.songs), firstDay: r.first_day, bestMonth: r.best_month, nightPlays: Number(r.night_plays) }])),
+    skipRate: skipRow.rows[0]?.skip ?? null,
+    listeningAge: (() => {
+      const r = ageRow.rows[0];
+      if (!r?.median || !(r.coverage >= 0.3)) return null;
+      // Musik, die gerade erschien, als man etwa 17 war → so „alt“ hört man sich
+      return { age: Math.max(10, Math.min(90, Math.round(year - Number(r.median) + 17))), median: Math.round(Number(r.median)), coverage: Number(r.coverage) };
+    })(),
+    timeMachine,
+    twin,
+    party,
   };
 }
 

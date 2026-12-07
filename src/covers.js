@@ -114,3 +114,38 @@ export async function coverProxy(req, res) {
     res.status(502).end();
   }
 }
+
+/**
+ * Erscheinungsjahre fehlender Alben über iTunes nachladen (nur Künstler + Albumname, keine Nutzerdaten).
+ * Meistgehörte Alben zuerst; ein Album wird höchstens alle 30 Tage erneut gesucht.
+ */
+export async function releaseYearJob({ limit = 60 } = {}) {
+  const { rows } = await query(
+    `SELECT lower(t.artist_names[1]) AS a, lower(t.album_name) AS b, min(t.artist_names[1]) AS artist, min(t.album_name) AS album, count(p.id) AS n
+       FROM tracks t LEFT JOIN plays p ON p.track_id = t.id
+      WHERE t.release_year IS NULL AND t.album_name IS NOT NULL AND t.album_name <> '' AND cardinality(t.artist_names) > 0
+        AND (t.release_checked_at IS NULL OR t.release_checked_at < now() - interval '30 days')
+      GROUP BY 1, 2 ORDER BY n DESC LIMIT $1`,
+    [limit],
+  );
+  let found = 0;
+  for (const r of rows) {
+    let year = null;
+    try {
+      const d = await getJSON(`https://itunes.apple.com/search?media=music&entity=album&limit=10&term=${encodeURIComponent(`${r.artist} ${r.album}`)}`);
+      const hit = (d.results || []).find((x) => norm(x.artistName) === norm(r.artist) && sameAlbum(x.collectionName, r.album));
+      const y = Number(String(hit?.releaseDate || '').slice(0, 4));
+      if (y >= 1900 && y <= 2100) year = y;
+    } catch (err) {
+      if (err.status === 429 || err.status === 403) break;
+    }
+    await query(
+      `UPDATE tracks SET release_year = COALESCE($3, release_year), release_checked_at = now()
+        WHERE lower(artist_names[1]) = $1 AND lower(album_name) = $2`,
+      [r.a, r.b, year],
+    );
+    if (year) found++;
+    await sleep(350);
+  }
+  return found;
+}
