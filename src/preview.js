@@ -44,12 +44,13 @@ async function fromItunes(title, artist) {
 }
 
 /** Liefert die Hörprobe-URL eines Songs aus der eigenen Datenbank (oder null). */
-export async function previewUrl(trackId) {
+export async function previewUrl(trackId, hint = null) {
   const c = cache.get(trackId);
   if (c && c.exp > Date.now()) return c.url;
   const { rows } = await query('SELECT name, artist_names[1] AS artist FROM tracks WHERE id = $1', [trackId]);
-  if (!rows[0]) return null;
-  const { name, artist } = rows[0];
+  const src0 = rows[0] || (hint?.name && hint?.artist ? { name: String(hint.name).slice(0, 200), artist: String(hint.artist).slice(0, 200) } : null);
+  if (!src0) return null;
+  const { name, artist } = src0;
   let url = null;
   let failed = 0;
   for (const src of [fromDeezer, fromItunes]) {
@@ -65,7 +66,7 @@ export async function previewUrl(trackId) {
 
 /** Streamt die Hörprobe an den Browser (mit Range-Unterstützung für Safari). */
 export async function streamPreview(trackId, req, res) {
-  const url = await previewUrl(trackId);
+  const url = await previewUrl(trackId, { name: req.query?.n, artist: req.query?.a });
   if (!url) return res.status(404).json({ error: 'Keine Hörprobe gefunden.' });
   const headers = {};
   if (req.headers.range) headers.Range = req.headers.range;

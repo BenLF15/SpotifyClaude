@@ -2129,7 +2129,7 @@
   // ================================================================ Navigation: 5 Hauptbereiche mit Unter-Reitern
   const GROUPS = {
     start: ['overview'],
-    stats: ['top', 'genres', 'times', 'trends', 'playlists'],
+    stats: ['playlists', 'top', 'genres', 'times', 'trends'], // Bereich heißt „Musik“
     history: ['wrapped', 'history'], // Bereich heißt „Rückblick“: erst Rückblick, dann Verlauf
     collection: ['records'],
     friends: ['friends'],
@@ -4217,39 +4217,69 @@
   function closeGlobalSearch(viaBack = false) {
     const el = $('#gsearch');
     if (!el || !el.classList.contains('on')) return;
+    if (String(recPlayer.key || '').startsWith('track:')) stopRecordSong(true);
     el.classList.remove('on');
     $('#gs-input')?.blur();
     navOverlayClosed('gsearch', viaBack === true);
   }
+  // Treffer am Wortanfang („me“ → „Metro“, „Men At Work“; nicht „m'aimes“), Anfang des Namens zuerst
+  const wordHit = (q) => {
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu');
+    return (...xs) => xs.some((x) => re.test(String(x || '')));
+  };
   async function runGlobalSearch() {
     const q = gs.q.trim();
     const box = $('#gs-results');
     if (!box) return;
     if (q.length < 2) { box.innerHTML = `<p class="gs-hint">${esc(t('gs.hint'))}</p>`; return; }
     const seq = ++gs.seq;
-    const low = q.toLowerCase();
-    const has = (...xs) => xs.some((x) => String(x || '').toLowerCase().includes(low));
-    const coll = (rec.data?.collection || []).filter((r) => has(r.album, r.artist)).slice(0, 6);
-    const friends = (fr.data?.friends || []).filter((f) => has(f.username, f.display_name)).slice(0, 5);
-    const plays = (pls.list || []).filter((p) => has(p.name, p.description, p.owner)).slice(0, 5);
+    const has = wordHit(q);
+    const starts = (x) => String(x || '').toLowerCase().startsWith(q.toLowerCase());
+    const byStart = (key) => (a, b) => Number(starts(key(b))) - Number(starts(key(a)));
+    const coll = (rec.data?.collection || []).filter((r) => has(r.album, r.artist)).sort(byStart((r) => r.album)).slice(0, 6);
+    const friends = (fr.data?.friends || []).filter((f) => has(f.username, f.display_name)).sort(byStart((f) => f.username)).slice(0, 5);
+    const plays = (pls.list || []).filter((p) => has(p.name, p.owner)).sort(byStart((p) => p.name)).slice(0, 5);
+    const spP = api(`/api/search/spotify?q=${encodeURIComponent(q)}`).catch(() => null);
     let srv = { tracks: [], artists: [] };
     try { srv = await api(`/api/search?q=${encodeURIComponent(q)}`); } catch { /* offline o. Ä. */ }
     if (seq !== gs.seq) return;
-    const sec = (title, items) => (items.length ? `<section class="gs-sec"><h3>${esc(title)}</h3>${items.join('')}</section>` : '');
+    const sec = (title, items, cls = '') => (items.length ? `<section class="gs-sec ${cls}"><h3>${esc(title)}</h3>${items.join('')}</section>` : '');
     const row = (attrs, img, name, sub) => `<button type="button" class="gs-row" ${attrs}>${img}<span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
-    const html = [
-      sec(t('gs.songs'), (srv.tracks || []).slice(0, 6).map((x) => row(`data-gs-track="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.name), x.name, `${x.artists} · ${fmt(x.plays)}×`))),
-      sec(t('gs.artists'), (srv.artists || []).slice(0, 5).map((x) => row(`data-gs-artist="${esc(x.name)}"`, imgOrPlaceholder(x.image, x.name), x.name, t('n.minutes', { n: fmt(x.minutes || 0) })))),
+    const link = (url, img, name, sub) => `<a class="gs-row" href="${esc(url)}" target="_blank" rel="noopener">${img}<span><b>${esc(name)}</b><small>${esc(sub)}</small></span><i class="gs-ext" aria-hidden="true">↗</i></a>`;
+    const mine = [
+      sec(t('gs.songs'), (srv.tracks || []).slice(0, 5).map((x) => row(`data-gs-track="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.name), x.name, `${x.artists} · ${fmt(x.plays)}×`))),
+      sec(t('gs.artists'), (srv.artists || []).slice(0, 4).map((x) => row(`data-gs-artist="${esc(x.name)}"`, imgOrPlaceholder(x.image, x.name), x.name, t('n.minutes', { n: fmt(x.minutes || 0) })))),
       sec(t('gs.collection'), coll.map((x) => row(`data-gs-record="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.album), x.album, `${x.artist} · ${t(`rec.r.${x.rarity}`)}`))),
       sec(t('gs.friends'), friends.map((x) => row(`data-gs-friend="${x.id}"`, avatarOf(x.avatar_url, x.username), x.username, t('gs.friend')))),
       sec(t('gs.playlists'), plays.map((x) => row(`data-gs-playlist="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.name), x.name, t('pl.songs', { n: fmt(x.tracks) })))),
     ].join('');
-    box.innerHTML = html || `<p class="gs-hint">${esc(t('pl.noMatch'))}</p>`;
+    box.innerHTML = `${mine}<div id="gs-spotify"><p class="gs-hint gs-loading">${esc(t('gs.spLoading'))}</p></div>`;
+    const sp = await spP;
+    if (seq !== gs.seq) return;
+    const spBox = $('#gs-spotify');
+    if (!spBox) return;
+    const seenT = new Set((srv.tracks || []).map((x) => x.id));
+    const seenA = new Set((srv.artists || []).map((x) => x.name.toLowerCase()));
+    const spTracks = (sp?.tracks || []).filter((x) => !seenT.has(x.id)).slice(0, 6);
+    const spArtists = (sp?.artists || []).filter((x) => !seenA.has(x.name.toLowerCase())).slice(0, 4);
+    const spAlbums = (sp?.albums || []).slice(0, 4);
+    const spHtml = [
+      sec(t('gs.spSongs'), spTracks.map((x) => `<div class="gs-row gs-sp">
+          <button type="button" class="gs-sp-main" data-gs-sp="${esc(x.id)}" data-n="${esc(x.name)}" data-a="${esc(x.artists.split(', ')[0])}">${imgOrPlaceholder(x.image, x.name)}<span><b>${esc(x.name)}</b><small>${esc(x.artists)}${x.year ? ` · ${esc(x.year)}` : ''}</small></span>
+            <i class="otd-play gs-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i></button>
+          <a class="gs-ext-btn" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="${esc(t('sotd.listen'))}">↗</a></div>`), 'gs-spsec'),
+      sec(t('gs.spArtists'), spArtists.map((x) => link(x.url, imgOrPlaceholder(x.image, x.name), x.name, t('gs.onSpotify'))), 'gs-spsec'),
+      sec(t('gs.spAlbums'), spAlbums.map((x) => link(x.url, imgOrPlaceholder(x.image, x.name), x.name, `${x.artists}${x.year ? ` · ${x.year}` : ''}`)), 'gs-spsec'),
+    ].join('');
+    spBox.innerHTML = spHtml;
+    if (!mine && !spHtml) box.innerHTML = `<p class="gs-hint">${esc(t('pl.noMatch'))}</p>`;
   }
   function bindGlobalSearch() {
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-gsearch-open]')) { openGlobalSearch(); return; }
       if (e.target.closest('[data-gsearch-close]')) { closeGlobalSearch(); return; }
+      const sp = e.target.closest('[data-gs-sp]');
+      if (sp) { playTrackPreview(sp.dataset.gsSp, sp.querySelector('.gs-play'), { n: sp.dataset.n, a: sp.dataset.a }); return; }
       const tr = e.target.closest('[data-gs-track]'); if (tr) { closeGlobalSearch(); setTimeout(() => openDetail('track', tr.dataset.gsTrack), 300); return; }
       const ar = e.target.closest('[data-gs-artist]'); if (ar) { closeGlobalSearch(); setTimeout(() => openDetail('artist', ar.dataset.gsArtist), 300); return; }
       const rc = e.target.closest('[data-gs-record]');
@@ -4414,12 +4444,12 @@
     el.hidden = false;
   }
   // Hörprobe eines Songs (läuft über den Platten-Player → stoppt beim Verlassen automatisch)
-  function playTrackPreview(id, btn) {
+  function playTrackPreview(id, btn, hint = null) {
     const key = `track:${id}`;
     if (recPlayer.key === key && recPlayer.el && !recPlayer.el.paused) { stopRecordSong(); $$('.otd-play.on').forEach((b) => b.classList.remove('on')); return; }
     stopRecordSong(true);
     $$('.otd-play.on').forEach((b) => b.classList.remove('on'));
-    const a = new Audio(`/api/preview/${encodeURIComponent(id)}`);
+    const a = new Audio(`/api/preview/${encodeURIComponent(id)}${hint ? `?${new URLSearchParams(hint)}` : ''}`);
     a.muted = recPlayer.muted;
     recPlayer.el = a; recPlayer.key = key;
     btn?.classList.add('on', 'loading');

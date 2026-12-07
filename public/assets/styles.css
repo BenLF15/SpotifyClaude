@@ -4014,3 +4014,19 @@ html, body { overscroll-behavior-y: contain; }
 .otd-hero small { color: var(--text-3); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .otd-hero .otd-play { width: 46px; height: 46px; }
 .otd-next { margin: 10px 0 0; font-size: 0.74rem; }
+
+/* Suche: Ergebnisse aus ganz Spotify */
+a.gs-row { text-decoration: none; }
+.gs-ext { margin-left: auto; font-style: normal; color: var(--text-3); padding: 0 6px; }
+.gs-row.gs-sp { padding: 0; cursor: default; }
+.gs-sp-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gs-sp-main:hover, .gs-sp-main:focus-visible { background: var(--surface-2); outline: none; }
+.gs-sp-main img, .gs-sp-main .placeholder { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
+.gs-sp-main span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.gs-sp-main b, .gs-sp-main small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-sp-main small { color: var(--text-3); font-size: 0.78rem; }
+.gs-play { width: 32px; height: 32px; margin-left: auto; }
+.gs-play svg { width: 15px; height: 15px; }
+.gs-ext-btn { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--text-3); text-decoration: none; }
+.gs-ext-btn:hover { background: var(--surface-2); color: var(--text); }
+.gs-loading { font-size: 0.85rem; }

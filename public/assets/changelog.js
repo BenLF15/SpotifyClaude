@@ -7,6 +7,22 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07j',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🎵', go: 'playlists',
+        t: ['„Statistik“ heißt jetzt „Musik“', '“Stats” is now “Music”', '« Statistiques » devient « Musique »', '«Estadísticas» ahora es «Música»', '«Statistiche» ora si chiama «Musica»', '”Statistik” heter nu ”Musik”', '”Statistik” hedder nu ”Musik”'],
+        d: ['Mit deinen Playlisten ganz vorne, danach Top-Listen, Genres, Hörzeiten und Entwicklung.', 'With your playlists up front, then top lists, genres, listening times and trends.', 'Avec tes playlists en premier, puis classements, genres, horaires et évolution.', 'Con tus playlists primero, luego listas top, géneros, horarios y evolución.', 'Con le tue playlist in primo piano, poi classifiche, generi, orari e andamento.', 'Med dina spellistor först, sedan topplistor, genrer, lyssningstider och utveckling.', 'Med dine playlister forrest, derefter toplister, genrer, lyttetider og udvikling.'],
+      },
+      {
+        icon: '🔎',
+        t: ['Suche in ganz Spotify', 'Search all of Spotify', 'Recherche dans tout Spotify', 'Busca en todo Spotify', 'Cerca in tutto Spotify', 'Sök i hela Spotify', 'Søg i hele Spotify'],
+        d: ['Die Suche findet jetzt auch Songs, Künstler und Alben, die du noch nie gehört hast – und passt genauer.', 'Search now also finds songs, artists and albums you’ve never played – with more precise matches.', 'La recherche trouve aussi des titres, artistes et albums jamais écoutés – et plus précisément.', 'La búsqueda ahora también encuentra canciones, artistas y álbumes que nunca escuchaste, con más precisión.', 'La ricerca trova anche brani, artisti e album mai ascoltati – con risultati più precisi.', 'Sökningen hittar nu även låtar, artister och album du aldrig spelat – och mer träffsäkert.', 'Søgningen finder nu også sange, kunstnere og albums, du aldrig har hørt – og mere præcist.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07i',
     date: '2026-12-07',
     items: [

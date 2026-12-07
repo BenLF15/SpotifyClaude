@@ -669,6 +669,12 @@ api.get(
   }),
 );
 api.get('/search', wrap(async (req, res) => res.json(await features.search(req.sid, req.query.q))));
+api.get('/search/spotify', wrap(async (req, res) => {
+  try { res.json(await features.spotifySearch(req.account, req.query.q)); } catch (err) {
+    if (err.code === 'AUTH_EXPIRED') throw err;
+    res.json({ tracks: [], artists: [], albums: [], error: true });
+  }
+}));
 api.get('/track/:id', wrap(async (req, res) => res.json(await features.trackDetail(req.sid, String(req.params.id).slice(0, 64)))));
 api.get('/artist', wrap(async (req, res) => res.json(await features.artistDetail(req.sid, String(req.query.name || '').slice(0, 200)))));
 api.get('/playlists', wrap(async (req, res) => res.json({ playlists: await features.myPlaylists(req.account, { fresh: req.query.fresh === '1' }) })));

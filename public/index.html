@@ -16,13 +16,13 @@
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32" />
   <title>Spotlfy</title>
-  <script src="/assets/theme.js?v=20261207z2"></script>
-  <script src="/assets/i18n.js?v=20261207z2"></script>
-  <link rel="stylesheet" href="/assets/styles.css?v=20261207z2" />
-  <script src="/assets/festart.js?v=20261207z2" defer></script>
-  <script src="/assets/changelog.js?v=20261207z2" defer></script>
+  <script src="/assets/theme.js?v=20261207z3"></script>
+  <script src="/assets/i18n.js?v=20261207z3"></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=20261207z3" />
+  <script src="/assets/festart.js?v=20261207z3" defer></script>
+  <script src="/assets/changelog.js?v=20261207z3" defer></script>
   <script src="/vendor/chart.umd.min.js" defer></script>
-  <script src="/app.js?v=20261207z2" defer></script>
+  <script src="/app.js?v=20261207z3" defer></script>
 </head>
 <body>
   <div class="statusbar-bg" aria-hidden="true"></div>
@@ -50,7 +50,7 @@
   <!-- Handy: Leiste unten (Daumen-erreichbar); Desktop/Tablet nutzen die Tab-Leiste oben -->
   <nav class="bottom-nav" id="bottom-nav" data-i18n-attr="aria-label:nav.main">
     <button type="button" data-bn="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span data-i18n="nav.start">Start</span></button>
-    <button type="button" data-bn="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span data-i18n="nav.stats">Statistik</span></button>
+    <button type="button" data-bn="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-i18n="nav.stats">Musik</span></button>
     <button type="button" data-bn="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M10 8.8l5.2 3.2-5.2 3.2z"/></svg><span data-i18n="nav.wrapped">Rückblick</span></button>
     <button type="button" data-bn="collection"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9"/></svg><span data-i18n="nav.collection">Sammlung</span></button>
     <button type="button" data-bn="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 4.9"/></svg><span data-i18n="nav.friends">Freunde</span></button>
@@ -60,7 +60,7 @@
   <nav class="subnav">
     <div class="tabs" id="panel-tabs" role="tablist">
       <button role="tab" data-group="start" data-panel="overview" data-i18n="nav.start">Start</button>
-      <button role="tab" data-group="stats" data-panel="top" data-i18n="nav.stats">Statistik</button>
+      <button role="tab" data-group="stats" data-panel="playlists" data-i18n="nav.stats">Musik</button>
       <button role="tab" data-group="history" data-panel="wrapped" data-i18n="nav.wrapped">Rückblick</button>
       <button role="tab" data-group="collection" data-panel="records" data-i18n="nav.collection">Sammlung</button>
       <button role="tab" data-group="friends" data-panel="friends" data-i18n="nav.friends">Freunde</button>

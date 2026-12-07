@@ -368,35 +368,72 @@ export async function wrapped(userId, year) {
 
 const likePattern = (q) => `%${String(q).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
+// Treffer nur am Wortanfang („me“ findet „Metro Boomin“, aber nicht „m'aimes“), bessere Treffer zuerst
+const reEscape = (q) => String(q).replace(/[\\^$.*+?()[\]{}|-]/g, (c) => `\\${c}`);
+const wordStart = (q) => `(^|[^[:alnum:]])${reEscape(q)}`;
+
 export async function search(userId, q) {
   const term = String(q || '').trim().slice(0, 80);
   if (term.length < 2) return { tracks: [], artists: [] };
-  const like = likePattern(term);
+  const like = likePattern(term).slice(1); // „term%“
+  const ws = wordStart(term);
   const [tracks, artists] = await Promise.all([
     query(
-      `SELECT t.id, t.name, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS image,
+      `SELECT t.id, t.name, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS image, t.album_name AS album,
               count(*) AS plays, round(sum(pl.ms_played) / 60000.0)::int AS minutes,
-              min(pl.played_at) AS first, max(pl.played_at) AS last
+              min(pl.played_at) AS first, max(pl.played_at) AS last,
+              min(CASE WHEN t.name ILIKE $2 THEN 0 WHEN t.name ~* $3 THEN 1
+                       WHEN array_to_string(t.artist_names, ' | ') ~* $3 THEN 2 ELSE 3 END) AS rank
          FROM plays pl JOIN tracks t ON t.id = pl.track_id
         WHERE pl.user_id = $1
-          AND (t.name ILIKE $2 OR array_to_string(t.artist_names, ' ') ILIKE $2 OR t.album_name ILIKE $2)
-        GROUP BY t.id ORDER BY plays DESC, minutes DESC LIMIT 25`,
-      [userId, like],
+          AND (t.name ~* $3 OR array_to_string(t.artist_names, ' | ') ~* $3 OR t.album_name ~* $3)
+        GROUP BY t.id ORDER BY rank, plays DESC, minutes DESC LIMIT 25`,
+      [userId, like, ws],
     ),
     query(
       `WITH agg AS (
          SELECT min(t.artist_names[1]) AS name, (array_agg(t.artist_ids[1]) FILTER (WHERE t.artist_ids[1] IS NOT NULL))[1] AS id,
-                count(*) AS plays, sum(pl.ms_played) AS ms, count(DISTINCT t.id) AS tracks
+                count(*) AS plays, sum(pl.ms_played) AS ms, count(DISTINCT t.id) AS tracks,
+                bool_or(t.artist_names[1] ILIKE $2) AS prefix
            FROM plays pl JOIN tracks t ON t.id = pl.track_id
-          WHERE pl.user_id = $1 AND t.artist_names[1] ILIKE $2
-          GROUP BY lower(t.artist_names[1]) ORDER BY ms DESC LIMIT 8
+          WHERE pl.user_id = $1 AND t.artist_names[1] ~* $3
+          GROUP BY lower(t.artist_names[1]) ORDER BY prefix DESC, ms DESC LIMIT 8
        )
        SELECT agg.name, agg.plays, round(agg.ms / 60000.0)::int AS minutes, agg.tracks, ai.image_url AS image
-         FROM agg ${ARTIST_LOOKUP('agg.name', 'agg.id')} ORDER BY agg.ms DESC`,
-      [userId, like],
+         FROM agg ${ARTIST_LOOKUP('agg.name', 'agg.id')} ORDER BY agg.prefix DESC, agg.ms DESC`,
+      [userId, like, ws],
     ),
   ]);
   return { tracks: tracks.rows, artists: artists.rows };
+}
+
+// Suche in ganz Spotify (Songs, Künstler, Alben) – 10 Minuten zwischengespeichert
+const spCache = new Map();
+export async function spotifySearch(account, q) {
+  const term = String(q || '').trim().slice(0, 80);
+  const uid = account.spotify_user_id;
+  if (term.length < 2 || !uid) return { tracks: [], artists: [], albums: [] };
+  const key = term.toLowerCase();
+  const hit = spCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60e3) return hit.data;
+  const d = await spotifyGet(uid, `/search?${new URLSearchParams({ q: term, type: 'track,artist,album', limit: '8', market: 'from_token' })}`);
+  const img = (imgs) => bigImage(imgs);
+  const data = {
+    tracks: (d.tracks?.items || []).filter(Boolean).map((x) => ({
+      id: x.id, name: x.name, artists: (x.artists || []).map((a) => a.name).join(', '), album: x.album?.name || '',
+      image: img(x.album?.images), year: String(x.album?.release_date || '').slice(0, 4), url: x.external_urls?.spotify || `https://open.spotify.com/track/${x.id}`,
+    })),
+    artists: (d.artists?.items || []).filter(Boolean).map((x) => ({
+      id: x.id, name: x.name, image: img(x.images), url: x.external_urls?.spotify || `https://open.spotify.com/artist/${x.id}`,
+    })),
+    albums: (d.albums?.items || []).filter(Boolean).map((x) => ({
+      id: x.id, name: x.name, artists: (x.artists || []).map((a) => a.name).join(', '), image: img(x.images),
+      year: String(x.release_date || '').slice(0, 4), type: x.album_type || 'album', url: x.external_urls?.spotify || `https://open.spotify.com/album/${x.id}`,
+    })),
+  };
+  if (spCache.size > 500) spCache.clear();
+  spCache.set(key, { at: Date.now(), data });
+  return data;
 }
 
 async function favourites(userId, filterSql, params) {
