@@ -3140,7 +3140,136 @@
           </div>
           <div class="st-actions"><button type="button" class="btn btn-primary" data-story="share">${esc(t('story.share'))}</button>
           <button type="button" class="btn btn-ghost st-ghost" data-story="restart">${esc(t('story.restart'))}</button></div>` });
-    return slides;
+    return composeEdition(d, slides, { choose, monthName, mini });
+  }
+
+  // ================================================================ Rückblick-Editionen
+  // Jedes Jahr hat eine eigene Edition (Farben, Schrift, Motive, Übergänge, Auswahl & Reihenfolge der Folien)
+  // – angelehnt an die Ideen der bisherigen Jahresrückblicke, aber eigenständig umgesetzt. Aufeinanderfolgende
+  // Jahre bekommen nie dieselbe Edition.
+  const EDITIONS = [
+    { key: 'duo', tr: ['wipe', 'drop', 'wipe', 'rise'], pal: [['#ff4f8b', '#3a0d6e'], ['#ffd23f', '#ff4f00'], ['#1ed760', '#063d22'], ['#2f80ed', '#1a237e'], ['#ff8a3b', '#5b0b3a'], ['#00b894', '#0b3d5c']],
+      order: ['intro', 'quizArtist', 'artist', 'minutes', 'song', 'countdown', 'genres', 'rhythm', 'streak', 'outro'] },
+    { key: 'collage', tr: ['zoom', 'spin', 'ripple', 'zoom'], pal: [['#c98b5b', '#7a4a2a'], ['#e05a47', '#7c1f1a'], ['#3f8f86', '#123f3b'], ['#d9a62e', '#7a5210'], ['#6a5acd', '#2b1f63'], ['#d76b8c', '#6b1d3a']],
+      order: ['intro', 'guessMinutes', 'minutes', 'wall', 'artist', 'song', 'thisOrThat', 'genres', 'first', 'outro'] },
+    { key: 'aura', tr: ['iris', 'zoom', 'iris', 'burst'], pal: [['#1a1030', '#07040f'], ['#10202e', '#04080d'], ['#22122a', '#0a0510'], ['#0f2420', '#030a08'], ['#281a12', '#0b0603'], ['#121a33', '#05070f']],
+      order: ['intro', 'aura', 'genres', 'minutes', 'quizArtist', 'artist', 'song', 'rhythm', 'outro'] },
+    { key: 'persona', tr: ['rise', 'zoom', 'spin', 'rise'], pal: [['#7b2ff7', '#f107a3'], ['#00b4d8', '#3a0ca3'], ['#ff9e00', '#ff006e'], ['#06d6a0', '#118ab2'], ['#ef476f', '#7209b7'], ['#ffd166', '#f3722c']],
+      order: ['intro', 'minutes', 'artist', 'song', 'persona', 'thisOrThat', 'streak', 'outro'] },
+    { key: 'phases', tr: ['drop', 'wipe', 'rise', 'zoom'], pal: [['#f4a261', '#264653'], ['#e9c46a', '#2a9d8f'], ['#e76f51', '#3d2c5c'], ['#8ecae6', '#023047'], ['#b5e48c', '#1e6091'], ['#ffafcc', '#5a189a']],
+      order: ['intro', 'guessMinutes', 'minutes', 'phases', 'artist', 'countdown', 'onRepeat', 'genres', 'outro'] },
+    { key: 'arcade', tr: ['burst', 'wipe', 'spin', 'drop'], pal: [['#0b0f2b', '#020309'], ['#12052a', '#030108'], ['#04201a', '#010806'], ['#200a14', '#080205'], ['#0a1a2e', '#02050a'], ['#1d1405', '#070401']],
+      order: ['intro', 'minutes', 'quizArtist', 'artist', 'song', 'onRepeat', 'rhythm', 'streak', 'first', 'outro'] },
+  ];
+  const editionOf = (year) => EDITIONS[(((year - 2016) % EDITIONS.length) + EDITIONS.length) % EDITIONS.length];
+  // feste „Zufallszahlen“ je Jahr (gleiche Reihenfolge bei jedem Abspielen)
+  const seeded = (year, k) => { const v = Math.sin(year * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const shuffleBy = (list, year, k) => list.map((x, i) => [seeded(year, k + i * 7.3), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+
+  function composeEdition(d, base, { choose, monthName, mini }) {
+    const ed = editionOf(d.year);
+    const by = Object.fromEntries(base.map((s) => [s.cls.replace('st-', ''), s]));
+    const tracks = d.topTracks;
+    const a1 = d.topArtists[0];
+    const s1 = tracks[0];
+    const mus = d.music || {};
+    const X = {};
+    const opt = (key, label, extra = '') => `<button type="button" class="st-opt" data-st-ans="${esc(key)}" ${extra}>${label}</button>`;
+
+    // Quiz: Wer war deine Nr. 1?
+    if (d.topArtists.length >= 3) {
+      const opts = shuffleBy(d.topArtists.slice(0, 4), d.year, 1);
+      X.quizArtist = { cls: 'st-quiz', interactive: true, answer: a1.name, track: choose(tracks[2], mus.artist), html: `<p class="st-kicker">${esc(t('story.tapAnswer'))}</p>
+        <h2>${esc(t('story.quizArtistQ', { year: d.year }))}</h2>
+        <div class="st-int st-opts grid">${opts.map((x) => opt(x.name, `${imgOrPlaceholder(x.image, x.name)}<b>${esc(x.name)}</b>`)).join('')}</div>
+        <p class="st-result" aria-live="polite"></p>` };
+    }
+    // Schätzfrage: Minuten
+    if (d.minutes > 50) {
+      const nice = (v) => { const step = v > 20000 ? 1000 : v > 2000 ? 100 : 10; return Math.max(step, Math.round(v / step) * step); };
+      const real = d.minutes;
+      const opts = shuffleBy([real, nice(real * 0.55), nice(real * 1.65)], d.year, 2);
+      X.guessMinutes = { cls: 'st-guess', interactive: true, answer: String(real), answerText: t('story.guessWrong', { n: fmt(real) }), track: choose(tracks[3], mus.month), html: `<p class="st-kicker">${esc(t('story.tapAnswer'))}</p>
+        <h2>${esc(t('story.guessQ', { year: d.year }))}</h2>
+        <div class="st-int st-opts">${opts.map((v) => opt(String(v), `<b>${fmt(v)}</b><small>${esc(t('unit.min'))}</small>`)).join('')}</div>
+        <p class="st-result" aria-live="polite"></p>` };
+    }
+    // Top 5 Songs zum Aufdecken (#5 → #1)
+    if (tracks.length >= 3) {
+      const list = tracks.slice(0, 5);
+      X.countdown = { cls: 'st-countdown', interactive: true, reveal: list.length, track: choose(tracks[1], s1), html: `<p class="st-kicker">${esc(t('story.countdownKicker'))}</p>
+        <div class="st-int st-cards" data-st-reveal>${list.map((x, i) => `<div class="st-card hid" data-n="${i + 1}" style="--i:${i}"><span class="st-rank">${i + 1}</span>${imgOrPlaceholder(x.image, x.name)}<p><b>${esc(x.name)}</b><small>${esc(x.artists)} · ${fmt(x.plays)}×</small></p></div>`).reverse().join('')}</div>
+        <p class="st-hint">${esc(t('story.tapReveal'))}</p>` };
+    }
+    // Dies oder das: welcher Song lief öfter?
+    if (tracks.length >= 2) {
+      const pair = shuffleBy([tracks[0], tracks[1]], d.year, 3);
+      X.thisOrThat = { cls: 'st-vs', interactive: true, answer: tracks[0].id, answerText: t('story.wrong', { name: tracks[0].name }), track: choose(tracks[1], s1), html: `<p class="st-kicker">${esc(t('story.tapAnswer'))}</p>
+        <h2>${esc(t('story.thisOrThatQ'))}</h2>
+        <div class="st-int st-opts duel">${pair.map((x) => opt(x.id, `${imgOrPlaceholder(x.image, x.name)}<b>${esc(x.name)}</b><small>${esc(x.artists)}</small><em>${fmt(x.plays)}×</em>`)).join('<span class="st-vs-x">VS</span>')}</div>
+        <p class="st-result" aria-live="polite"></p>` };
+    }
+    // Hör-Aura aus den Top-Genres (folgt dem Finger)
+    if (d.genres.length) {
+      const g = d.genres.slice(0, 3);
+      const cols = [0, 1, 2].map((i) => genreColor((g[i] || g[0]).genre));
+      X.aura = { cls: 'st-aura-s', track: choose(mus.genre, tracks[2]), html: `<p class="st-kicker">${esc(t('story.auraKicker'))}</p>
+        <div class="st-int st-aura" style="--a1:${cols[0]};--a2:${cols[1]};--a3:${cols[2]}"><i></i><i></i><i></i><b>${esc(genreName(g[0].genre))}</b></div>
+        <p class="st-text">${esc(t('story.auraText', { a: genreName(g[0].genre), b: genreName((g[1] || g[0]).genre) }))}</p>
+        <p class="st-hint">${esc(t('story.auraHint'))}</p>` };
+    }
+    // Hörtyp (Karte zum Umdrehen)
+    {
+      const hours = d.hours || [];
+      const tot = hours.reduce((a, v) => a + v, 0) || 1;
+      const night = [22, 23, 0, 1, 2, 3].reduce((a, h) => a + (hours[h] || 0), 0) / tot;
+      const explorer = (d.newArtists || 0) / Math.max(1, d.artists) >= 0.2;
+      const variety = a1 ? a1.minutes / Math.max(1, d.minutes) < 0.15 : true;
+      const repeat = d.plays / Math.max(1, d.tracks) >= 6;
+      const type = explorer ? (variety ? 'globetrotter' : 'trendscout') : (variety ? 'connoisseur' : 'superfan');
+      const traits = [explorer ? 'explorer' : 'habit', variety ? 'variety' : 'focus', night >= 0.22 ? 'night' : 'day', repeat ? 'repeat' : 'mix'];
+      const code = traits.map((x) => t(`trait.${x}`)[0].toUpperCase()).join('');
+      X.persona = { cls: 'st-persona', interactive: true, flip: true, track: choose(mus.discovery, tracks[3], tracks[1]), html: `<p class="st-kicker">${esc(t('story.personaKicker', { year: d.year }))}</p>
+        <button type="button" class="st-int st-pcard" data-st-flip aria-label="${esc(t('story.personaTap'))}">
+          <span class="st-pface front"><b>?</b><small>${esc(t('story.personaTap'))}</small></span>
+          <span class="st-pface back"><em>${esc(code)}</em><b>${esc(t(`persona.${type}`))}</b><small>${esc(t(`persona.${type}.d`))}</small>
+          <span class="st-traits">${traits.map((x) => `<i>${esc(t(`trait.${x}`))}</i>`).join('')}</span></span>
+        </button>` };
+    }
+    // Musik-Phasen
+    if ((d.phases || []).length >= 2) {
+      const range = (ph) => `${monthName(ph * 4 + 1, 'short')} – ${monthName(ph * 4 + 4, 'short')}`;
+      X.phases = { cls: 'st-phases', track: choose(d.phases[d.phases.length - 1]?.track, d.phases[0]?.track, tracks[2]), html: `<p class="st-kicker">${esc(t('story.phasesKicker'))}</p><h2>${esc(t('story.phasesTitle'))}</h2>
+        <div class="st-phase-line">${d.phases.map((p, i) => `<div class="st-phase" style="--i:${i}"><span class="st-ph-n">${esc(t('story.phase', { n: i + 1 }))}</span><small>${esc(range(p.phase))}</small>
+          <div class="st-photo round">${imgOrPlaceholder(p.image, p.name)}</div><b>${esc(p.name)}</b>${p.track ? `<small>♪ ${esc(p.track.name)}</small>` : ''}</div>`).join('')}</div>` };
+    }
+    // Dauerschleife
+    if (d.onRepeat && d.onRepeat.plays >= 3) {
+      const r = d.onRepeat;
+      X.onRepeat = { cls: 'st-repeat', track: choose(r, s1), bg: r.image, html: `<p class="st-kicker">${esc(t('story.onRepeatKicker'))}</p>
+        <div class="st-loop"><div class="st-photo">${imgOrPlaceholder(r.image, r.name)}</div><span class="st-loop-ring"></span></div>
+        <div class="st-num" data-count="${r.plays}">0</div><p class="st-unit">${esc(t('story.onRepeatText', { n: fmt(r.plays) }))}</p>
+        <h2>${esc(r.name)}</h2><p class="st-text">${esc(r.artists)} · ${esc(dateFmt.format(parseDay(r.day)))}</p>` };
+    }
+    // Künstler-Wand (Collage)
+    if (d.topArtists.length >= 3) {
+      X.wall = { cls: 'st-wall', track: choose(mus.artist, tracks[4], tracks[2]), html: `<p class="st-kicker">${esc(t('story.wallKicker'))}</p>
+        <div class="st-wallgrid">${d.topArtists.slice(0, 5).map((x, i) => `<figure style="--i:${i};--r:${Math.round(-8 + seeded(d.year, 40 + i) * 16)}deg"><div>${imgOrPlaceholder(x.image, x.name)}</div><figcaption>${i + 1}. ${esc(x.name)}</figcaption></figure>`).join('')}</div>` };
+    }
+
+    const all = { ...by, ...X };
+    const out = ed.order.map((k) => all[k]).filter(Boolean);
+    // Folien, die die Edition nicht vorsieht, fallen weg; fehlt etwas, bleibt die Story trotzdem vollständig
+    out.forEach((s, i) => {
+      const p = ed.pal[i % ed.pal.length];
+      s.style = `--b1:${p[0]};--b2:${p[1]}`;
+      if (!s.outro && i > 0) s.tr = ed.tr[i % ed.tr.length];
+    });
+    // Intro: Name der Edition
+    const intro = out.find((s) => s.cls === 'st-intro');
+    if (intro && !intro.html.includes('st-ed')) intro.html = intro.html.replace('</h2>', `</h2><p class="st-ed">${esc(t('story.edition', { name: t(`ed.${ed.key}`) }))}</p>`);
+    out.edition = ed.key;
+    return out;
   }
 
   // ---------------------------------------------------------------- Story-Musik (30-s-Hörproben, stummschaltbar)
@@ -3301,17 +3430,27 @@
     const d = wr.data;
     if (!d || d.empty) return;
     story.slides = buildSlides(d);
+    const dlgEl = $('#story');
+    dlgEl.dataset.ed = story.slides.edition || '';
+    // Tablet/Touch: immer Vollbild (auch quer); Telefon ist ohnehin bildschirmfüllend
+    const touch = matchMedia('(pointer: coarse)').matches;
+    dlgEl.classList.toggle('st-full', touch || window.innerWidth < 560);
     $('#story-body').innerHTML = `
       <div class="st-bars-top">${story.slides.map(() => '<span><i></i></span>').join('')}</div>
       <button type="button" class="st-mute" data-story="mute"></button>
       <button type="button" class="st-close" data-close-dialog aria-label="${esc(t('tour.close'))}">✕</button>
-      <div class="st-stage">${story.slides.map((s, i) => `<section class="st-slide ${s.cls}" data-i="${i}" aria-hidden="true"><div class="st-blobs" aria-hidden="true"><i></i><i></i><i></i></div>${s.bg ? `<div class="st-backdrop" style="background-image:url('${esc(s.bg)}')"></div>` : ''}<div class="st-content">${s.html}</div></section>`).join('')}</div>
+      <div class="st-stage">${story.slides.map((s, i) => `<section class="st-slide ${s.cls}${s.interactive ? ' st-has-int' : ''}" data-i="${i}" aria-hidden="true" style="${s.style || ''}"><div class="st-blobs" aria-hidden="true"><i></i><i></i><i></i></div>${s.bg ? `<div class="st-backdrop" style="background-image:url('${esc(s.bg)}')"></div>` : ''}<div class="st-content">${s.html}</div></section>`).join('')}</div>
       <div class="st-now" aria-live="polite"><span class="st-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="st-now-t"></span></div>
       <button type="button" class="st-nav prev" data-story="prev" aria-label="${esc(t('tour.back'))}"></button>
       <button type="button" class="st-nav next" data-story="next" aria-label="${esc(t('tour.next'))}"></button>`;
     music.renderBtn();
     const dlg = $('#story');
     dlg.showModal();
+    // echtes Vollbild auf Tablets (Browserleisten weg); Telefone/Desktop bleiben wie gehabt
+    if (touch && Math.min(screen.width, screen.height) >= 600) {
+      const fs = dlg.requestFullscreen || dlg.webkitRequestFullscreen;
+      try { const r = fs?.call(dlg, { navigationUI: 'hide' }); r?.catch?.(() => {}); } catch { /* nicht unterstützt */ }
+    }
     story.prev = null;
     storyGo(0);
     music.unlock(); // im Klick: Audio entsperren, zweites Deck lädt schon den nächsten Song
@@ -3327,6 +3466,8 @@
     story.elapsed = 0;
     story.start = performance.now();
     const cur = story.slides[story.i];
+    story.waiting = Boolean(cur.interactive && !cur.answered);
+    $('#story .st-bars-top')?.classList.toggle('waiting', story.waiting);
     // Folienübergang passend zur Folie (rückwärts: kurzes Zurückwischen)
     $$('#story .st-slide').forEach((s, k) => {
       const on = k === story.i;
@@ -3363,7 +3504,7 @@
     const dlg = $('#story');
     if (!dlg.open) return;
     const outro = story.slides[story.i]?.outro;
-    if (!story.paused && !outro) story.elapsed += now - story.start;
+    if (!story.paused && !outro && !story.waiting) story.elapsed += now - story.start;
     story.start = now;
     const bar = $$('#story .st-bars-top i')[story.i];
     if (bar) bar.style.width = `${outro ? 100 : Math.min(100, (story.elapsed / STORY_MS) * 100)}%`;
@@ -3371,9 +3512,65 @@
     story.raf = requestAnimationFrame(storyTick);
   }
 
+  // Antwort auf einer interaktiven Folie → noch kurz zeigen, dann geht es weiter
+  function storyAnswered() {
+    const cur = story.slides[story.i];
+    if (!cur || cur.answered) return;
+    cur.answered = true;
+    story.waiting = false;
+    $('#story .st-bars-top')?.classList.remove('waiting');
+    story.elapsed = Math.max(story.elapsed, STORY_MS - 3200);
+  }
+
+  function storyInteract(e) {
+    const slide = e.target.closest('.st-slide');
+    const cur = story.slides[story.i];
+    if (!slide || !cur || Number(slide.dataset.i) !== story.i) return false;
+    const ans = e.target.closest('[data-st-ans]');
+    if (ans && !cur.answered) {
+      const ok = ans.dataset.stAns === String(cur.answer);
+      $$('[data-st-ans]', slide).forEach((b) => {
+        b.disabled = true;
+        b.classList.toggle('right', b.dataset.stAns === String(cur.answer));
+        if (b === ans && !ok) b.classList.add('wrong');
+      });
+      slide.classList.add('answered');
+      const res = $('.st-result', slide);
+      if (res) res.textContent = ok ? t('story.right') : (cur.answerText || t('story.wrong', { name: cur.answer }));
+      if (ok) confetti(slide, 40);
+      navigator.vibrate?.(ok ? [12, 40, 12] : 30);
+      storyAnswered();
+      return true;
+    }
+    const rv = e.target.closest('[data-st-reveal]');
+    if (rv && !cur.answered) {
+      const next = [...$$('.st-card.hid', rv)].pop(); // von #5 nach #1
+      if (next) { next.classList.remove('hid'); next.classList.add('shown'); navigator.vibrate?.(8); }
+      if (!$('.st-card.hid', rv)) { slide.classList.add('answered'); confetti(slide, 30); storyAnswered(); }
+      return true;
+    }
+    const fl = e.target.closest('[data-st-flip]');
+    if (fl && !cur.answered) { fl.classList.add('flipped'); slide.classList.add('answered'); navigator.vibrate?.(10); setTimeout(() => confetti(slide, 26), 450); storyAnswered(); return true; }
+    if (e.target.closest('.st-int')) return true;
+    return false;
+  }
+
+  // Aura folgt dem Finger
+  function bindStoryAura(dlg) {
+    dlg.addEventListener('pointermove', (e) => {
+      const a = e.target.closest?.('.st-aura');
+      if (!a) return;
+      const r = a.getBoundingClientRect();
+      a.style.setProperty('--px', `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+      a.style.setProperty('--py', `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+      a.classList.add('touched');
+    });
+  }
+
   function closeStory() {
     cancelAnimationFrame(story.raf);
     music.stop();
+    try { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); } catch { /* egal */ }
     const dlg = $('#story');
     if (dlg.open) dlg.close();
   }
@@ -3400,7 +3597,7 @@
       dlg.style.removeProperty('--dim');
     };
     dlg.addEventListener('pointerdown', (e) => {
-      if (!e.isPrimary || e.target.closest('.st-actions, .st-mute, .st-close')) return;
+      if (!e.isPrimary || e.target.closest('.st-actions, .st-mute, .st-close, .st-int')) return;
       g = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, drag: false };
     });
     dlg.addEventListener('pointermove', (e) => {
@@ -3452,7 +3649,9 @@
   function bindStory() {
     const dlg = $('#story');
     bindStorySwipe(dlg);
+    bindStoryAura(dlg);
     dlg.addEventListener('click', (e) => {
+      if (storyInteract(e)) return;
       const b = e.target.closest('[data-story]');
       if (!b) return;
       const act = b.dataset.story;

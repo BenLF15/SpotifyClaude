@@ -7,6 +7,27 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07a',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🎞️', go: 'wrapped',
+        t: ['Jedes Jahr ein neuer Rückblick', 'A new wrap-up every year', 'Une rétro différente chaque année', 'Un resumen distinto cada año', 'Un riepilogo diverso ogni anno', 'Ny årskrönika varje år', 'Nyt årets musik hvert år'],
+        d: ['Sechs Editionen – Duoton, Collage, Aura, Hörtyp, Phasen, Arcade – jedes Jahr anders.', 'Six editions – Duotone, Collage, Aura, Listener type, Phases, Arcade – different every year.', 'Six éditions – Duoton, Collage, Aura, Profil, Phases, Arcade – différentes chaque année.', 'Seis ediciones: Duotono, Collage, Aura, Tipo de oyente, Fases, Arcade, distintas cada año.', 'Sei edizioni – Duotono, Collage, Aura, Tipo, Fasi, Arcade – diverse ogni anno.', 'Sex utgåvor – Duoton, Collage, Aura, Lyssnartyp, Faser, Arcade – olika varje år.', 'Seks udgaver – Duoton, Collage, Aura, Lyttertype, Faser, Arcade – forskellige hvert år.'],
+      },
+      {
+        icon: '👆', go: 'wrapped',
+        t: ['Zum Mitmachen', 'Interactive', 'Interactif', 'Interactivo', 'Interattivo', 'Interaktivt', 'Interaktivt'],
+        d: ['Rate deine Nr. 1, schätz deine Minuten, deck deine Top 5 auf und dreh deinen Hörtyp um.', 'Guess your #1, estimate your minutes, reveal your top 5 and flip your listener type.', 'Devine ton n° 1, estime tes minutes, révèle ton top 5 et retourne ton profil.', 'Adivina tu n.º 1, calcula tus minutos, descubre tu top 5 y da la vuelta a tu tipo.', 'Indovina il tuo n. 1, stima i minuti, scopri la top 5 e gira il tuo tipo.', 'Gissa din etta, uppskatta minuterna, visa din topp 5 och vänd din lyssnartyp.', 'Gæt din nr. 1, anslå dine minutter, afslør din top 5 og vend din lyttertype.'],
+      },
+      {
+        icon: '📱', go: 'wrapped',
+        t: ['Vollbild auf Tablets', 'Full screen on tablets', 'Plein écran sur tablette', 'Pantalla completa en tablets', 'Schermo intero su tablet', 'Helskärm på surfplattor', 'Fuld skærm på tablets'],
+        d: ['Der Rückblick füllt jetzt auf Tablets den ganzen Bildschirm – auch quer, mit eigenem Layout.', 'The wrap-up now fills the whole screen on tablets – landscape too, with its own layout.', 'La rétro remplit tout l’écran des tablettes – aussi en paysage, avec sa propre mise en page.', 'El resumen ocupa toda la pantalla en tablets, también en horizontal, con su propio diseño.', 'Il riepilogo riempie lo schermo dei tablet – anche in orizzontale, con un layout dedicato.', 'Årskrönikan fyller hela skärmen på surfplattor – även liggande, med egen layout.', 'Årets musik fylder hele skærmen på tablets – også på tværs, med eget layout.'],
+      },
+    ],
+  },
+  {
     id: '2026-11-24a',
     date: '2026-11-24',
     items: [

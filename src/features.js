@@ -141,6 +141,33 @@ export async function wrapped(userId, year) {
   const f = fresh.rows[0];
   const prevMin = minutes(prev.rows[0].ms);
   const topMonth = monthly.indexOf(Math.max(...monthly)) + 1;
+  // Musik-Phasen (Jan–Apr, Mai–Aug, Sep–Dez): jeweils meistgehörter Künstler + Song
+  // und „Dauerschleife“: der Song mit den meisten Plays an einem einzigen Tag
+  const [phaseRows, repeatRow] = await Promise.all([
+    query(
+      `WITH ${YEAR_CTE},
+       ph AS (SELECT ((extract(month FROM lt)::int - 1) / 4) AS ph, artist, artist_id, track_id, ms_played FROM p),
+       ar AS (SELECT ph, min(artist) AS name, (array_agg(artist_id) FILTER (WHERE artist_id IS NOT NULL))[1] AS id, sum(ms_played) AS ms,
+                     row_number() OVER (PARTITION BY ph ORDER BY sum(ms_played) DESC) AS rn
+                FROM ph GROUP BY ph, lower(artist)),
+       tr AS (SELECT ph, track_id, count(*) AS plays, row_number() OVER (PARTITION BY ph ORDER BY count(*) DESC, sum(ms_played) DESC) AS rn
+                FROM ph GROUP BY ph, track_id)
+       SELECT ar.ph, ar.name, round(ar.ms / 60000.0)::int AS minutes, ai.image_url AS image,
+              t.id AS track_id, t.name AS track, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS track_image
+         FROM ar ${ARTIST_LOOKUP('ar.name', 'ar.id')}
+         LEFT JOIN tr ON tr.ph = ar.ph AND tr.rn = 1 LEFT JOIN tracks t ON t.id = tr.track_id
+        WHERE ar.rn = 1 ORDER BY ar.ph`,
+      args,
+    ),
+    query(
+      `WITH ${YEAR_CTE}
+       SELECT t.id, t.name, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS image,
+              to_char(p.lt::date, 'YYYY-MM-DD') AS day, count(*) AS plays
+         FROM p JOIN tracks t ON t.id = p.track_id
+        GROUP BY t.id, p.lt::date ORDER BY plays DESC LIMIT 1`,
+      args,
+    ),
+  ]);
   const music = await storyMusic(args, {
     artist: arts.rows[0]?.name, genre: gen.rows[0]?.genre, month: topMonth, discovery: f.name,
   });
@@ -168,6 +195,11 @@ export async function wrapped(userId, year) {
     topDiscovery: f.name ? { name: f.name, minutes: f.minutes, image: f.image } : null,
     genres: gen.rows.slice(0, 5).map((r) => ({ genre: r.genre, share: genreTotal ? r.ms / genreTotal : 0, minutes: minutes(r.ms) })),
     firstSong: first.rows[0] || null,
+    phases: phaseRows.rows.map((r) => ({
+      phase: r.ph, name: r.name, minutes: r.minutes, image: r.image,
+      track: r.track_id ? { id: r.track_id, name: r.track, artists: r.artists, image: r.track_image } : null,
+    })),
+    onRepeat: repeatRow.rows[0] ? { ...repeatRow.rows[0], plays: Number(repeatRow.rows[0].plays) } : null,
   };
 }
 
