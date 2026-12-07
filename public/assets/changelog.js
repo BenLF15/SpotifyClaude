@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07e',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🥁', go: 'wrapped',
+        t: ['Spannender Rückblick', 'More exciting wrap-up', 'Rétro plus captivante', 'Resumen más emocionante', 'Riepilogo più avvincente', 'Mer spännande årskrönika', 'Mere spændende årets musik'],
+        d: ['Trommelwirbel vor deiner Nr. 1, Rubbellos, „Mehr oder weniger?“, deine Rekorde – und alles pulsiert im Takt.', 'A drumroll before your #1, a scratch card, “more or less?”, your records – all pulsing to the beat.', 'Roulement de tambour avant ton n° 1, ticket à gratter, « plus ou moins ? », tes records – au rythme de la musique.', 'Redoble antes de tu n.º 1, rasca y gana, «¿más o menos?», tus récords, todo al ritmo.', 'Rullo di tamburi prima del tuo n. 1, gratta e vinci, «di più o di meno?», i tuoi record – tutto a tempo.', 'Trumvirvel före din etta, skraplott, ”mer eller mindre?”, dina rekord – allt i takt.', 'Trommehvirvel før din nr. 1, skrabelod, ”mere eller mindre?”, dine rekorder – alt i takt.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07d',
     date: '2026-12-07',
     items: [

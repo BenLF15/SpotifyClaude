@@ -143,7 +143,7 @@ export async function wrapped(userId, year) {
   const topMonth = monthly.indexOf(Math.max(...monthly)) + 1;
   // Musik-Phasen (Jan–Apr, Mai–Aug, Sep–Dez): jeweils meistgehörter Künstler + Song
   // und „Dauerschleife“: der Song mit den meisten Plays an einem einzigen Tag
-  const [phaseRows, repeatRow] = await Promise.all([
+  const [phaseRows, repeatRow, nightRow] = await Promise.all([
     query(
       `WITH ${YEAR_CTE},
        ph AS (SELECT ((extract(month FROM lt)::int - 1) / 4) AS ph, artist, artist_id, track_id, ms_played FROM p),
@@ -165,6 +165,17 @@ export async function wrapped(userId, year) {
               to_char(p.lt::date, 'YYYY-MM-DD') AS day, count(*) AS plays
          FROM p JOIN tracks t ON t.id = p.track_id
         GROUP BY t.id, p.lt::date ORDER BY plays DESC LIMIT 1`,
+      args,
+    ),
+    // Nachteule: der späteste Play nach Mitternacht (vor 5 Uhr) und wie viele Nächte so liefen
+    query(
+      `WITH ${YEAR_CTE}
+       SELECT (SELECT count(DISTINCT p2.lt::date) FROM p p2 WHERE extract(hour FROM p2.lt) < 5) AS nights,
+              t.id, t.name, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS image,
+              to_char(p.lt, 'YYYY-MM-DD"T"HH24:MI:SS') AS local_time
+         FROM p JOIN tracks t ON t.id = p.track_id
+        WHERE extract(hour FROM p.lt) < 5
+        ORDER BY p.lt::time DESC LIMIT 1`,
       args,
     ),
   ]);
@@ -200,6 +211,7 @@ export async function wrapped(userId, year) {
       track: r.track_id ? { id: r.track_id, name: r.track, artists: r.artists, image: r.track_image } : null,
     })),
     onRepeat: repeatRow.rows[0] ? { ...repeatRow.rows[0], plays: Number(repeatRow.rows[0].plays) } : null,
+    nightOwl: nightRow.rows[0] ? { ...nightRow.rows[0], nights: Number(nightRow.rows[0].nights) } : null,
   };
 }
 

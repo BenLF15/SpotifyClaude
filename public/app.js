@@ -3153,17 +3153,17 @@
   // Jahre bekommen nie dieselbe Edition.
   const EDITIONS = [
     { key: 'duo', tr: ['wipe', 'drop', 'wipe', 'rise'], pal: [['#ff4f8b', '#3a0d6e'], ['#ffd23f', '#ff4f00'], ['#1ed760', '#063d22'], ['#2f80ed', '#1a237e'], ['#ff8a3b', '#5b0b3a'], ['#00b894', '#0b3d5c']],
-      order: ['intro', 'quizArtist', 'artist', 'minutes', 'song', 'countdown', 'genres', 'rhythm', 'streak', 'outro'] },
+      order: ['intro', 'quizArtist', 'artist', 'minutes', 'facts', 'song', 'countdown', 'scratch', 'rhythm', 'records', 'streak', 'outro'] },
     { key: 'collage', tr: ['zoom', 'spin', 'ripple', 'zoom'], pal: [['#c98b5b', '#7a4a2a'], ['#e05a47', '#7c1f1a'], ['#3f8f86', '#123f3b'], ['#d9a62e', '#7a5210'], ['#6a5acd', '#2b1f63'], ['#d76b8c', '#6b1d3a']],
-      order: ['intro', 'guessMinutes', 'minutes', 'wall', 'artist', 'song', 'thisOrThat', 'genres', 'first', 'outro'] },
+      order: ['intro', 'guessMinutes', 'minutes', 'facts', 'wall', 'artist', 'song', 'thisOrThat', 'scratch', 'first', 'outro'] },
     { key: 'aura', tr: ['iris', 'zoom', 'iris', 'burst'], pal: [['#1a1030', '#07040f'], ['#10202e', '#04080d'], ['#22122a', '#0a0510'], ['#0f2420', '#030a08'], ['#281a12', '#0b0603'], ['#121a33', '#05070f']],
-      order: ['intro', 'aura', 'genres', 'minutes', 'quizArtist', 'artist', 'song', 'rhythm', 'outro'] },
+      order: ['intro', 'aura', 'genres', 'higherLower', 'minutes', 'quizArtist', 'artist', 'song', 'records', 'rhythm', 'outro'] },
     { key: 'persona', tr: ['rise', 'zoom', 'spin', 'rise'], pal: [['#7b2ff7', '#f107a3'], ['#00b4d8', '#3a0ca3'], ['#ff9e00', '#ff006e'], ['#06d6a0', '#118ab2'], ['#ef476f', '#7209b7'], ['#ffd166', '#f3722c']],
-      order: ['intro', 'minutes', 'artist', 'song', 'persona', 'thisOrThat', 'streak', 'outro'] },
+      order: ['intro', 'higherLower', 'minutes', 'facts', 'artist', 'song', 'persona', 'thisOrThat', 'records', 'streak', 'outro'] },
     { key: 'phases', tr: ['drop', 'wipe', 'rise', 'zoom'], pal: [['#f4a261', '#264653'], ['#e9c46a', '#2a9d8f'], ['#e76f51', '#3d2c5c'], ['#8ecae6', '#023047'], ['#b5e48c', '#1e6091'], ['#ffafcc', '#5a189a']],
-      order: ['intro', 'guessMinutes', 'minutes', 'phases', 'artist', 'countdown', 'onRepeat', 'genres', 'outro'] },
+      order: ['intro', 'guessMinutes', 'minutes', 'facts', 'phases', 'artist', 'countdown', 'scratch', 'onRepeat', 'records', 'outro'] },
     { key: 'arcade', tr: ['burst', 'wipe', 'spin', 'drop'], pal: [['#0b0f2b', '#020309'], ['#12052a', '#030108'], ['#04201a', '#010806'], ['#200a14', '#080205'], ['#0a1a2e', '#02050a'], ['#1d1405', '#070401']],
-      order: ['intro', 'minutes', 'quizArtist', 'artist', 'song', 'onRepeat', 'rhythm', 'streak', 'first', 'outro'] },
+      order: ['intro', 'higherLower', 'minutes', 'quizArtist', 'artist', 'song', 'scratch', 'onRepeat', 'records', 'rhythm', 'streak', 'outro'] },
   ];
   const hexHue = (hex) => {
     const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(String(hex || ''));
@@ -3317,6 +3317,49 @@
         <div class="st-wallgrid">${d.topArtists.slice(0, 5).map((x, i) => `<figure style="--i:${i};--r:${Math.round(-8 + seeded(d.year, 40 + i) * 16)}deg"><div>${imgOrPlaceholder(x.image, x.name)}</div><figcaption>${i + 1}. ${esc(x.name)}</figcaption></figure>`).join('')}</div>` };
     }
 
+    // Mit deinen Minuten hättest du …: drei anschauliche Vergleiche (Auswahl wechselt je Jahr)
+    if (d.minutes >= 60) {
+      const F = [['flights', 510, '✈️'], ['titanic', 195, '🎬'], ['marathon', 270, '🏃'], ['bohemian', 5.9, '🎤']];
+      const pick3 = shuffleBy(F, d.year, 9).slice(0, 3);
+      const num = (v) => (v >= 100 ? fmt(Math.round(v)) : v >= 10 ? fmt(Math.round(v)) : v.toFixed(1).replace('.', decSep));
+      X.facts = { cls: 'st-facts', ms: 8000, track: choose(tracks[2], mus.month), html: `<p class="st-kicker">${esc(t('story.factsKicker'))}</p>
+        <div class="st-factlist">${pick3.map(([k, per, ico], i) => `<div class="st-fact" style="--i:${i}"><span class="st-fact-ico" aria-hidden="true">${ico}</span><p>${esc(t(`fact.${k}`, { n: num(d.minutes / per) }))}</p></div>`).join('')}</div>` };
+    }
+    // Mehr oder weniger als im Vorjahr?
+    if (d.previousYearMinutes) {
+      const more = d.minutes >= d.previousYearMinutes;
+      const pct = Math.round(Math.abs((d.minutes - d.previousYearMinutes) / d.previousYearMinutes) * 100);
+      X.higherLower = { cls: 'st-hl', interactive: true, answer: more ? 'more' : 'less', answerText: `${more ? '▲' : '▼'} ${t('story.vsYear', { p: `${pct} %`, y: d.year - 1 })}`, track: choose(tracks[4], tracks[1]), html: `<p class="st-kicker">${esc(t('story.tapAnswer'))}</p>
+        <h2>${esc(t('story.hlQ', { year: d.year, prev: d.year - 1 }))}</h2>
+        <div class="st-int st-opts duel hl">${opt('more', `<span class="st-hl-ar">▲</span><b>${esc(t('story.hlMore'))}</b>`)}${opt('less', `<span class="st-hl-ar">▼</span><b>${esc(t('story.hlLess'))}</b>`)}</div>
+        <p class="st-result" aria-live="polite"></p>` };
+    }
+    // Rubbellos: dein Sound des Jahres
+    if (d.genres.length) {
+      const g = d.genres[0];
+      X.scratch = { cls: 'st-scratch-s', interactive: true, scratch: true, track: choose(mus.genre, tracks[3]), html: `<p class="st-kicker">${esc(t('story.scratchKicker', { year: d.year }))}</p>
+        <div class="st-int st-scratch"><div class="st-scratch-under" style="--g:${genreColor(g.genre)}"><b>${esc(genreName(g.genre))}</b><small>${Math.round(g.share * 100)} %</small></div><canvas class="st-scratch-cv"></canvas></div>
+        <p class="st-hint">${esc(t('story.scratchHint'))}</p>` };
+    }
+    // Rekorde
+    {
+      const tiles = [];
+      const no = d.nightOwl;
+      if (no) {
+        const tm = timeFmt.format(new Date(no.local_time));
+        tiles.push(`<div class="st-rec big" style="--i:0"><span>🦉 ${esc(t('story.nightOwl'))}</span><b>${esc(t('story.nightAt', { time: tm }))}</b><small>${esc(no.name)} · ${esc(no.artists)}</small><em>${esc(t('story.nights', { n: fmt(no.nights) }))}</em></div>`);
+      }
+      if (d.bestDay) tiles.push(`<div class="st-rec" style="--i:1"><span>⭐ ${esc(t('insight.bestDay'))}</span><b>${esc(dateFmt.format(parseDay(d.bestDay.day)))}</b><small>${fmt(d.bestDay.minutes)} ${esc(t('unit.min'))}</small></div>`);
+      if (d.onRepeat) tiles.push(`<div class="st-rec" style="--i:2"><span>🔁 ${esc(t('story.onRepeatKicker'))}</span><b>${fmt(d.onRepeat.plays)}×</b><small>${esc(d.onRepeat.name)}</small></div>`);
+      if (d.streak?.len) tiles.push(`<div class="st-rec" style="--i:3"><span>🔥 ${esc(t('story.streakKicker'))}</span><b>${esc(tn('unit.day', d.streak.len, { n: fmt(d.streak.len) }))}</b></div>`);
+      if (tiles.length >= 2) X.records = { cls: 'st-records', ms: 8000, track: choose(no, tracks[4], tracks[2]), html: `<p class="st-kicker">${esc(t('story.recordsKicker'))}</p><div class="st-recs">${tiles.join('')}</div>` };
+    }
+    // Trommelwirbel: Nr. 1 Künstler und Song werden erst nach einer kurzen Spannungspause enthüllt
+    for (const [k, key] of [['artist', 'story.teaseArtist'], ['song', 'story.teaseSong']]) {
+      const s = by[k];
+      if (s && !s.html.includes('st-tease')) { s.html = `<p class="st-tease" aria-hidden="true">${esc(t(key))}</p>${s.html}`; s.cls += ' st-suspense'; s.ms = 8200; s.reveal = true; }
+    }
+
     const all = { ...by, ...X };
     const out = ed.order.map((k) => all[k]).filter(Boolean);
     // Farben: jede Folie bekommt eine Grundfarbe aus den eigenen Daten (Cover, Genre, Jahreszeit, Tageszeit …);
@@ -3341,6 +3384,10 @@
       onRepeat: { h: hueOfName(d.onRepeat?.name), img: d.onRepeat?.image },
       wall: { h: hueOfName(d.topArtists[1]?.name) },
       aura: { h: gHue(d.genres[0]), h3: gHue(d.genres[1]) },
+      scratch: { h: gHue(d.genres[0]) + 180, h3: gHue(d.genres[0]) },
+      records: { h: 250, h3: 45 },
+      facts: { h: seasonHue(d.topMonth) + 150 },
+      higherLower: { h: d.minutes >= (d.previousYearMinutes || 0) ? 140 : 350 },
       outro: { h: baseHue + 60, h3: hueOfName(a1?.name) },
     };
     out.forEach((s, i) => {
@@ -3365,7 +3412,14 @@
     init() {
       if (this.decks.length) return;
       const AC = window.AudioContext || window.webkitAudioContext;
-      try { if (AC) { this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination); } } catch { this.ctx = null; }
+      try {
+        if (AC) {
+          this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination);
+          // Analyse für den Takt (Lichtflecken pulsieren mit)
+          this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 256; this.analyser.smoothingTimeConstant = 0.6;
+          this.master.connect(this.analyser); this.freq = new Uint8Array(this.analyser.frequencyBinCount);
+        }
+      } catch { this.ctx = null; }
       for (let k = 0; k < 2; k++) {
         const el = new Audio();
         el.preload = 'auto';
@@ -3582,6 +3636,9 @@
     $$('#story .st-bars-top i').forEach((b, k) => { b.style.width = k < story.i ? '100%' : '0%'; });
     const slide = $(`#story .st-slide[data-i="${story.i}"]`);
     $$('.st-num', slide).forEach((el) => { el.dataset.value = 0; countUp(el, Number(el.dataset.count)); });
+    if (cur.scratch) requestAnimationFrame(() => initScratch(slide));
+    clearTimeout(story.revealT);
+    if (cur.reveal && !back && !reduceMotion) story.revealT = setTimeout(() => { if (story.slides[story.i] === cur) { confetti(slide, 40); navigator.vibrate?.(15); } }, 1750);
     music.play(cur.track, { next: story.slides[story.i + 1]?.track, style: back ? 'cut' : cur.fx });
     if (story.slides[story.i].outro) {
       setTimeout(() => confetti($('.st-fx', slide), 50), 300);
@@ -3601,9 +3658,62 @@
     if (!story.paused && !outro && !story.waiting) story.elapsed += now - story.start;
     story.start = now;
     const bar = $$('#story .st-bars-top i')[story.i];
-    if (bar) bar.style.width = `${outro ? 100 : Math.min(100, (story.elapsed / STORY_MS) * 100)}%`;
-    if (!outro && story.elapsed >= STORY_MS) { storyGo(story.i + 1); return; }
+    const dur = story.slides[story.i]?.ms || STORY_MS;
+    if (bar) bar.style.width = `${outro ? 100 : Math.min(100, (story.elapsed / dur) * 100)}%`;
+    if (!outro && story.elapsed >= dur) { storyGo(story.i + 1); return; }
+    storyBeat();
     story.raf = requestAnimationFrame(storyTick);
+  }
+
+  // Lichtflecken der aktiven Folie im Takt der Musik (nur transform – läuft auf der Grafikkarte)
+  let beatLevel = 0;
+  function storyBeat() {
+    if (!music.analyser || music.muted || reduceMotion) return;
+    music.analyser.getByteFrequencyData(music.freq);
+    let bass = 0; for (let k = 1; k < 7; k++) bass += music.freq[k];
+    const v = Math.max(0, (bass / 6 - 90) / 140);
+    beatLevel = v > beatLevel ? v : beatLevel * 0.9;
+    const blobs = $(`#story .st-slide[data-i="${story.i}"] .st-blobs`);
+    if (blobs) blobs.style.transform = `scale(${(1 + beatLevel * 0.22).toFixed(3)})`;
+  }
+
+  // Rubbellos: Deckschicht mit dem Finger freirubbeln
+  function initScratch(slide) {
+    const cv = $('.st-scratch-cv', slide);
+    if (!cv || cv.dataset.ready) return;
+    cv.dataset.ready = '1';
+    const r = cv.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    const st = getComputedStyle(slide);
+    const g = cx.createLinearGradient(0, 0, cv.width, cv.height);
+    g.addColorStop(0, '#d9d9e0'); g.addColorStop(0.5, '#a9adb8'); g.addColorStop(1, '#e8e8ee');
+    cx.fillStyle = g; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let i = 0; i < 160; i++) cx.fillRect(Math.random() * cv.width, Math.random() * cv.height, 2 * dpr, 2 * dpr);
+    cx.font = `900 ${Math.round(44 * dpr)}px Inter, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillStyle = 'rgba(60,60,75,0.45)'; cx.fillText('?', cv.width / 2, cv.height / 2);
+    void st;
+    cx.globalCompositeOperation = 'destination-out';
+    let last = null; let moves = 0; let done = false;
+    const scratch = (e) => {
+      if (done) return;
+      const b = cv.getBoundingClientRect();
+      const x = (e.clientX - b.left) * dpr; const y = (e.clientY - b.top) * dpr;
+      cx.lineWidth = 46 * dpr; cx.lineCap = 'round';
+      cx.beginPath(); if (last) cx.moveTo(last.x, last.y); else cx.moveTo(x - 0.1, y); cx.lineTo(x, y); cx.stroke();
+      last = { x, y };
+      if (++moves % 8 === 0) {
+        const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+        let clear = 0; let n = 0;
+        for (let i = 3; i < px.length; i += 4 * 16) { n++; if (px[i] < 40) clear++; }
+        if (clear / n > 0.5) { done = true; cv.classList.add('gone'); slide.classList.add('answered'); confetti(slide, 34); navigator.vibrate?.([10, 30, 10]); storyAnswered(); }
+      }
+    };
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture?.(e.pointerId); last = null; scratch(e); });
+    cv.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') scratch(e); });
+    cv.addEventListener('pointerup', () => { last = null; });
   }
 
   // Antwort auf einer interaktiven Folie → noch kurz zeigen, dann geht es weiter
@@ -3613,7 +3723,7 @@
     cur.answered = true;
     story.waiting = false;
     $('#story .st-bars-top')?.classList.remove('waiting');
-    story.elapsed = Math.max(story.elapsed, STORY_MS - 3200);
+    story.elapsed = Math.max(story.elapsed, (cur.ms || STORY_MS) - 3200);
   }
 
   function storyInteract(e) {
