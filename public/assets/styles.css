@@ -4030,3 +4030,9 @@ a.gs-row { text-decoration: none; }
 .gs-ext-btn { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--text-3); text-decoration: none; }
 .gs-ext-btn:hover { background: var(--surface-2); color: var(--text); }
 .gs-loading { font-size: 0.85rem; }
+
+/* Lieblingssongs-Cover */
+.pl-liked-art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; background: linear-gradient(135deg, #4b2fd1, #8fb7e8); color: #fff; }
+.pl-liked-art svg { width: 42%; height: 42%; fill: currentColor; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.25)); }
+.gs-row .pl-liked-art { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+.pl-head .pl-liked-art { width: 96px; flex: none; }

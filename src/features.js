@@ -793,13 +793,14 @@ export async function compare(account, friendId, days) {
 export const PLAYLIST_SCOPES = ['playlist-modify-private'];
 export const NOW_PLAYING_SCOPES = ['user-read-currently-playing'];
 export const PLAYLIST_READ_SCOPES = ['playlist-read-private'];
+export const LIBRARY_SCOPES = ['user-library-read']; // „Lieblingssongs“
 
 async function userScope(userId) {
   const { rows } = await query('SELECT scope FROM users WHERE id = $1', [userId]);
   return rows[0]?.scope || '';
 }
 
-export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES, ...PLAYLIST_READ_SCOPES]);
+export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES, ...PLAYLIST_READ_SCOPES, ...LIBRARY_SCOPES]);
 
 // Spotify hat im Feb. 2026 Pfade umbenannt – neue Pfade zuerst, alte als Rückfall.
 async function postWithFallback(userId, paths, body) {
@@ -1028,13 +1029,48 @@ export async function myPlaylists(account, { fresh = false } = {}) {
     }
     next = page.next || null;
   }
+  // „Lieblingssongs“ (im Spotify-Konto gelikte Songs) immer ganz vorne
+  const liked = { id: 'liked', liked: true, name: '', description: '', image: null, owner: '', own: true, collaborative: false, public: false,
+    tracks: 0, order: -1, url: 'https://open.spotify.com/collection/tracks' };
+  if (missingScopes(await userScope(uid), LIBRARY_SCOPES).length) liked.needsReauth = true;
+  else {
+    try { liked.tracks = (await spotifyGet(uid, '/me/tracks?limit=1')).total || 0; } catch (err) { if (err.code === 'AUTH_EXPIRED') throw err; liked.needsReauth = err.status === 403; }
+  }
+  list.unshift(liked);
   plCache.set(uid, { at: Date.now(), list });
   return list;
+}
+
+/** Gelikte Songs (max. 3000, neueste zuerst). Seiten zu 50, je 5 parallel. */
+async function likedTracks(uid) {
+  if (missingScopes(await userScope(uid), LIBRARY_SCOPES).length) throw new UserError('Für Lieblingssongs muss Spotify neu verbunden werden.', 409, 'needsReauth');
+  const first = await spotifyGet(uid, '/me/tracks?limit=50&offset=0');
+  const total = Math.min(first.total || 0, 3000);
+  const pages = [first];
+  const offsets = [];
+  for (let o = 50; o < total; o += 50) offsets.push(o);
+  for (let i = 0; i < offsets.length; i += 5) {
+    pages.push(...await Promise.all(offsets.slice(i, i + 5).map((o) => spotifyGet(uid, `/me/tracks?limit=50&offset=${o}`))));
+  }
+  const out = [];
+  for (const page of pages) {
+    for (const it of page.items || []) {
+      const tr = it.track;
+      if (!tr || !tr.id) continue;
+      out.push({
+        id: tr.id, name: tr.name || '', artists: (tr.artists || []).map((a) => a.name).join(', '),
+        album: tr.album?.name || '', image: bigImage(tr.album?.images), release: tr.album?.release_date || null,
+        added: it.added_at || null, duration: tr.duration_ms || 0, order: out.length,
+      });
+    }
+  }
+  return out;
 }
 
 /** Songs einer Playlist (max. 1000) mit Hinzufügedatum und Erscheinungsdatum. */
 export async function playlistTracks(account, playlistId) {
   const uid = account.spotify_user_id;
+  if (playlistId === 'liked') return likedTracks(uid);
   if (!/^[0-9A-Za-z]{10,40}$/.test(String(playlistId))) throw new UserError('Unbekannte Playlist.', 400, 'badRequest');
   if (missingScopes(await userScope(uid), PLAYLIST_READ_SCOPES).length) throw new UserError('Für Playlisten muss Spotify neu verbunden werden.', 409, 'needsReauth');
   const out = [];

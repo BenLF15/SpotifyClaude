@@ -4106,25 +4106,31 @@
     if (pls.loading) return;
     pls.loading = true; pls.error = null;
     if (!pls.list) $('#playlists').innerHTML = skCard(`<ul class="rank-bars">${skRows(6)}</ul>`);
-    try { pls.list = (await api(`/api/playlists${fresh ? '?fresh=1' : ''}`)).playlists; } catch (err) { pls.error = err; pls.list = null; }
+    try {
+      pls.list = (await api(`/api/playlists${fresh ? '?fresh=1' : ''}`)).playlists;
+      pls.list.forEach((p) => { if (p.liked) { p.name = t('pl.liked'); p.owner = t('pl.mine'); } });
+    } catch (err) { pls.error = err; pls.list = null; }
     pls.loading = false;
     renderPlaylists();
   }
   async function openPlaylist(id) {
     pls.open = id; pls.tracks = null; pls.tq = ''; pls.tsort = 'order';
     renderPlaylists();
+    if (pls.list?.find((x) => x.id === id)?.needsReauth) return;
     try { pls.tracks = (await api(`/api/playlists/${encodeURIComponent(id)}/tracks`)).tracks; } catch (err) { pls.tracks = []; toast(t('toast.loadFailed', { e: errMsg(err) }), true); }
     if (pls.open === id) renderPlaylists();
   }
   function plSortSelect(id, map, val) {
     return `<label class="pl-sort"><span>${esc(t('pl.sortBy'))}</span><select id="${id}">${Object.entries(map).map(([k, l]) => `<option value="${k}"${k === val ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select></label>`;
   }
+  const LIKED_ART = '<span class="pl-liked-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 5 6.6 5c2 0 3.6 1.1 4.4 2.6h2C13.8 6.1 15.4 5 17.4 5 20.8 5 23 8.3 21.5 11.8 19.5 16.4 12 21 12 21z"/></svg></span>';
+  const plArt = (x) => (x.liked ? LIKED_ART : imgOrPlaceholder(x.image, x.name));
   function renderPlaylists() {
     const el = $('#playlists');
     if (!el) return;
     if (pls.error) {
       const reauth = pls.error.code === 'needsReauth' || pls.error.status === 409;
-      el.innerHTML = `<section class="card"><h2>🎧 ${esc(t('pl.title'))}</h2><p class="muted">${esc(reauth ? t('pl.reauth') : t('toast.loadFailed', { e: errMsg(pls.error) }))}</p>
+      el.innerHTML = `<section class="card"><h2>🎧 ${esc(t('plb.title'))}</h2><p class="muted">${esc(reauth ? t('pl.reauth') : t('toast.loadFailed', { e: errMsg(pls.error) }))}</p>
         ${reauth ? `<a class="btn btn-primary" href="/auth/login">${esc(t('btn.reconnect'))}</a>` : `<button type="button" class="btn btn-ghost" data-pl-reload>↻ ${esc(t('recplay.retry'))}</button>`}</section>`;
       return;
     }
@@ -4142,10 +4148,11 @@
       const relFmt = (r) => (r ? (r.length >= 10 ? dateFmtYear.format(parseDay(r.slice(0, 10))) : r.slice(0, 4)) : '–');
       el.innerHTML = `<section class="card pl-detail">
         <button type="button" class="btn btn-ghost btn-sm" data-pl-back>← ${esc(t('pl.back'))}</button>
-        <header class="pl-head">${imgOrPlaceholder(p.image, p.name)}<div><h2>${esc(p.name)}</h2><p class="muted small">${esc(p.owner)} · ${esc(t('pl.songs', { n: fmt(p.tracks) }))}</p>
+        <header class="pl-head">${plArt(p)}<div><h2>${esc(p.name)}</h2><p class="muted small">${esc(p.owner)} · ${esc(t('pl.songs', { n: fmt(p.tracks) }))}</p>
           <a class="btn btn-ghost btn-xs" href="${esc(p.url || '#')}" target="_blank" rel="noopener">${LINK_ICON}<span>${esc(t('pl.openSpotify'))}</span></a></div></header>
         <div class="pl-tools"><input type="search" id="pl-tq" placeholder="${esc(t('pl.searchSongs'))}" value="${esc(pls.tq)}" autocomplete="off" />${plSortSelect('pl-tsort', TR_SORTS, pls.tsort)}</div>
-        ${pls.tracks == null ? `<ul class="rank-bars">${skRows(8)}</ul>` : list.length ? `<p class="muted small">${esc(t('pl.count', { n: fmt(list.length) }))}</p><ol class="pl-tracks">${list.map((x) => `<li>
+        ${p.needsReauth ? `<p class="muted">${esc(t('pl.likedReauth'))}</p><a class="btn btn-primary" href="/auth/login">${esc(t('btn.reconnect'))}</a>`
+          : pls.tracks == null ? `<ul class="rank-bars">${skRows(8)}</ul>` : list.length ? `<p class="muted small">${esc(t('pl.count', { n: fmt(list.length) }))}</p><ol class="pl-tracks">${list.map((x) => `<li>
           ${imgOrPlaceholder(x.image, x.name)}<p><b>${esc(x.name)}</b><small>${esc(x.artists)} · ${esc(x.album)}</small></p>
           <span class="pl-meta"><em title="${esc(t('pl.released'))}">${esc(relFmt(x.release))}</em><small title="${esc(t('pl.added'))}">+ ${x.added ? esc(dateFmtYear.format(new Date(x.added))) : '–'}</small></span>
           <button type="button" class="otd-play" data-otd-play="${esc(x.id)}" aria-label="${esc(t('otd.play'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></li>`).join('')}</ol>`
@@ -4161,13 +4168,15 @@
     if (q) list = list.filter((x) => `${x.name} ${x.description} ${x.owner}`.toLowerCase().includes(q));
     const by = { order: (a, b) => a.order - b.order, az: (a, b) => coll.compare(a.name, b.name), za: (a, b) => coll.compare(b.name, a.name), most: (a, b) => b.tracks - a.tracks, least: (a, b) => a.tracks - b.tracks }[pls.sort];
     list = [...list].sort(by);
+    const li = list.findIndex((x) => x.liked); // Lieblingssongs bleiben vorne
+    if (li > 0) list.unshift(...list.splice(li, 1));
     el.innerHTML = `<section class="card">
-      <header class="card-head"><div><h2>🎧 ${esc(t('pl.title'))}</h2><p class="muted small">${esc(t('pl.sub', { n: fmt(pls.list.length) }))}</p></div>
+      <header class="card-head"><div><h2>🎧 ${esc(t('plb.title'))}</h2><p class="muted small">${esc(t('plb.sub', { n: fmt(pls.list.filter((x) => !x.liked).length) }))}</p></div>
         <button type="button" class="btn btn-ghost btn-xs" data-pl-reload aria-label="${esc(t('pl.reload'))}">↻</button></header>
       <div class="pl-tools"><input type="search" id="pl-q" placeholder="${esc(t('pl.search'))}" value="${esc(pls.q)}" autocomplete="off" />${plSortSelect('pl-sort', PL_SORTS, pls.sort)}</div>
       <div class="chips pl-filter">${['all', 'own', 'followed', 'collab'].map((f) => `<button type="button" class="chip-btn" data-pl-filter="${f}" aria-pressed="${pls.filter === f}">${esc(t(`pl.f.${f}`))}</button>`).join('')}</div>
       ${list.length ? `<div class="pl-grid">${list.map((x, i) => `<button type="button" class="pl-card" data-pl-open="${esc(x.id)}" style="--i:${Math.min(i, 20)}">
-        ${imgOrPlaceholder(x.image, x.name)}<b>${esc(x.name)}</b><small>${esc(x.own ? t('pl.mine') : x.owner)} · ${esc(t('pl.songs', { n: fmt(x.tracks) }))}</small></button>`).join('')}</div>`
+        ${plArt(x)}<b>${esc(x.name)}</b><small>${esc(x.liked && x.needsReauth ? t('pl.likedLocked') : `${x.own ? t('pl.mine') : x.owner} · ${t('pl.songs', { n: fmt(x.tracks) })}`)}</small></button>`).join('')}</div>`
         : `<p class="muted">${esc(t('pl.noMatch'))}</p>`}
     </section>`;
   }
@@ -4251,7 +4260,7 @@
       sec(t('gs.artists'), (srv.artists || []).slice(0, 4).map((x) => row(`data-gs-artist="${esc(x.name)}"`, imgOrPlaceholder(x.image, x.name), x.name, t('n.minutes', { n: fmt(x.minutes || 0) })))),
       sec(t('gs.collection'), coll.map((x) => row(`data-gs-record="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.album), x.album, `${x.artist} · ${t(`rec.r.${x.rarity}`)}`))),
       sec(t('gs.friends'), friends.map((x) => row(`data-gs-friend="${x.id}"`, avatarOf(x.avatar_url, x.username), x.username, t('gs.friend')))),
-      sec(t('gs.playlists'), plays.map((x) => row(`data-gs-playlist="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.name), x.name, t('pl.songs', { n: fmt(x.tracks) })))),
+      sec(t('gs.playlists'), plays.map((x) => row(`data-gs-playlist="${esc(x.id)}"`, plArt(x), x.name, t('pl.songs', { n: fmt(x.tracks) })))),
     ].join('');
     box.innerHTML = `${mine}<div id="gs-spotify"><p class="gs-hint gs-loading">${esc(t('gs.spLoading'))}</p></div>`;
     const sp = await spP;

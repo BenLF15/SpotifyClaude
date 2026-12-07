@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07k',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '💜', go: 'playlists',
+        t: ['Deine Lieblingssongs', 'Your Liked Songs', 'Tes titres likés', 'Tus canciones que te gustan', 'I brani che ti piacciono', 'Dina gillade låtar', 'Dine yndlingssange'],
+        d: ['Unter Playlisten stehen jetzt ganz vorne die Songs, die du auf Spotify gelikt hast – durchsuchbar und sortierbar.', 'Your liked songs from Spotify now sit at the front of Playlists – searchable and sortable.', 'Tes titres likés sur Spotify sont maintenant en tête des playlists – à chercher et trier.', 'Tus canciones que te gustan de Spotify ahora están al principio de Playlists, con búsqueda y orden.', 'I brani che ti piacciono su Spotify ora sono in cima alle playlist – da cercare e ordinare.', 'Dina gillade låtar från Spotify ligger nu först under Spellistor – sökbara och sorterbara.', 'Dine yndlingssange fra Spotify ligger nu forrest under Playlister – til at søge i og sortere.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07j',
     date: '2026-12-07',
     items: [
