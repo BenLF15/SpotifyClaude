@@ -14,7 +14,7 @@ export const norm = (s) => String(s || '').toLowerCase()
   .normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').trim();
 
-const PROXY_HOSTS = [/^(cdn-images|e-cdns-images|cdns-images)\.dzcdn\.net$/, /^is\d+-ssl\.mzstatic\.com$/];
+const PROXY_HOSTS = [/^i\.scdn\.co$/, /^(cdn-images|e-cdns-images|cdns-images)\.dzcdn\.net$/, /^is\d+-ssl\.mzstatic\.com$/];
 export const proxied = (url) => `/img/cover?u=${encodeURIComponent(url)}`;
 const allowedUpstream = (u) => {
   try { const x = new URL(u); return x.protocol === 'https:' && PROXY_HOSTS.some((r) => r.test(x.hostname)); } catch { return false; }

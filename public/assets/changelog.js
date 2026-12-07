@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07n',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🎨',
+        t: ['Song mittig, Farben vom Cover', 'Song in the centre, colours from the cover', 'Titre au centre, couleurs de la pochette', 'Canción en el centro, colores de la portada', 'Brano al centro, colori dalla copertina', 'Låten i mitten, färger från omslaget', 'Sangen i midten, farver fra coveret'],
+        d: ['Die Stage zeigt Cover, Titel und Interpret jetzt mittig und färbt sich automatisch in den Farben des Albumcovers.', 'The stage now shows cover, title and artist in the centre and takes on the album cover’s colours automatically.', 'La scène affiche pochette, titre et artiste au centre et prend automatiquement les couleurs de la pochette.', 'El escenario muestra portada, título y artista en el centro y toma los colores de la portada automáticamente.', 'Il palco mostra copertina, titolo e artista al centro e prende automaticamente i colori della copertina.', 'Scenen visar omslag, titel och artist i mitten och tar automatiskt omslagets färger.', 'Scenen viser cover, titel og kunstner i midten og får automatisk coverets farver.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07m',
     date: '2026-12-07',
     items: [

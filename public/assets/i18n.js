@@ -1060,7 +1060,7 @@
     'stage.auto': ["Auto", "Auto", "Auto", "Auto", "Auto", "Auto", "Auto"],
     'stage.autoTitle': ["Szenen wechseln passend zum Genre (A)", "Scenes change to match the genre (A)", "Les scènes changent selon le genre (A)", "Las escenas cambian según el género (A)", "Le scene cambiano in base al genere (A)", "Scenerna växlar efter genren (A)", "Scenerne skifter efter genren (A)"],
     'stage.details': ["Details", "Details", "Détails", "Detalles", "Dettagli", "Detaljer", "Detaljer"],
-    'stage.detailsTitle': ["Titel, Genre und Fortschritt einblenden (I)", "Show title, genre and progress (I)", "Afficher titre, genre et progression (I)", "Mostrar título, género y progreso (I)", "Mostra titolo, genere e avanzamento (I)", "Visa titel, genre och förlopp (I)", "Vis titel, genre og forløb (I)"],
+    'stage.detailsTitle': ["Genre und Fortschritt einblenden (I)", "Show genre and progress (I)", "Afficher genre et progression (I)", "Mostrar género y progreso (I)", "Mostra genere e avanzamento (I)", "Visa genre och förlopp (I)", "Vis genre og forløb (I)"],
     'stage.fs': ["Vollbild", "Full screen", "Plein écran", "Pantalla completa", "Schermo intero", "Helskärm", "Fuld skærm"],
     'stage.fsOff': ["Vollbild aus", "Exit full screen", "Quitter le plein écran", "Salir de pantalla completa", "Esci da schermo intero", "Avsluta helskärm", "Afslut fuld skærm"],
     'stage.pick': ["Szene wählen", "Choose a scene", "Choisir une scène", "Elegir escena", "Scegli una scena", "Välj scen", "Vælg scene"],

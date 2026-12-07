@@ -4063,18 +4063,27 @@ html.stage-open, html.stage-open body { overflow: hidden; }
 .stage-chip > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stage-dot { width: 8px; height: 8px; border-radius: 50%; background: #888; flex: none; }
 .stage-dot.on { background: #3df27a; box-shadow: 0 0 10px #3df27a; }
-.stage-info { position: absolute; left: max(5vw, 18px); right: max(5vw, 18px); bottom: max(4vh, 18px, env(safe-area-inset-bottom)); display: none; }
-.stage.details .stage-info { display: block; animation: stage-rise 0.5s ease both; }
-.stage-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.stage-info { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: max(84px, env(safe-area-inset-top)) max(5vw, 18px) max(4vh, 18px, env(safe-area-inset-bottom)); pointer-events: none; }
+.stage-info > * { width: min(980px, 100%); }
+.stage-row { display: none; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+.stage-row:has(.stage-mood:empty) { display: none !important; }
+.stage-bar, .stage-time { display: none; }
+.stage.details .stage-row, .stage.details .stage-time { display: flex; }
+.stage.details .stage-bar { display: block; }
+.stage.details .stage-row, .stage.details .stage-bar, .stage.details .stage-time { animation: stage-rise 0.5s ease both; }
+.stage-cover { width: clamp(120px, 26vmin, 260px); aspect-ratio: 1; margin: 0 auto 22px; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8), 0 0 60px -10px var(--stage-a); }
+.stage-cover[hidden] { display: none; }
+.stage-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .stage-mood { font-size: 14px; padding: 4px 12px; border-radius: 99px; font-weight: 500; background: var(--stage-a); color: #0b0614; }
-.stage-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin-top: 22px; max-width: 980px; }
+.stage-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin: 26px auto 0; max-width: 640px; }
 .stage-bar b { display: block; height: 100%; width: 0; background: var(--stage-a); border-radius: 6px; transition: width 0.25s linear; }
 .stage-mood:empty { display: none; }
-.stage-title { font: 800 clamp(30px, 6.4vw, 88px)/1.03 'Stage Display', Inter, sans-serif; margin: 0; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.45); }
+.stage-title { font: 800 clamp(28px, 5.6vw, 76px)/1.05 'Stage Display', Inter, sans-serif; margin: 0; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.45); }
 .stage-artist { font: 500 clamp(17px, 2.4vw, 28px)/1.2 'Stage Display', Inter, sans-serif; color: var(--stage-dim); margin: 10px 0 0; }
 .stage .swap { animation: stage-rise 0.9s ease both; }
 @keyframes stage-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-.stage-time { display: flex; justify-content: space-between; gap: 12px; max-width: 980px; font-size: 13px; color: var(--stage-dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.stage-time { justify-content: space-between; gap: 12px; max-width: 640px; margin-inline: auto !important; font-size: 13px; color: var(--stage-dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .stage-time span { white-space: nowrap; }
 .stage-sheet { position: absolute; inset: 0; display: none; place-items: center; background: rgba(5, 4, 10, 0.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); padding: 16px; z-index: 2; }
 .stage-sheet.open { display: grid; }

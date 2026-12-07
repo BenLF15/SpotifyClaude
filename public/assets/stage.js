@@ -48,6 +48,7 @@
       <section class="stage-info">
         <div class="stage-row"><span class="stage-mood" data-s="genre"></span></div>
         <div data-s="songbox">
+          <div class="stage-cover" data-s="cover"></div>
           <h2 class="stage-title" data-s="title"></h2>
           <p class="stage-artist" data-s="artist"></p>
         </div>
@@ -488,11 +489,13 @@
     if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
     return [h, s * 100, l * 100];
   }
+  // Spotify-Cover über den eigenen Server laden: gleiche Herkunft, daher lassen sich die Farben immer auslesen
+  const coverUrl = (u) => (/^https:\/\/i\.scdn\.co\//.test(u) ? `/img/cover?u=${encodeURIComponent(u)}` : u);
   function coverColors(url) {
     return new Promise((resolve) => {
       if (!url) { resolve(null); return; }
       const img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async';
-      const timer = setTimeout(() => resolve(null), 1500);
+      const timer = setTimeout(() => resolve(null), 4000);
       img.onerror = () => { clearTimeout(timer); resolve(null); };
       img.onload = () => {
         clearTimeout(timer);
@@ -515,7 +518,7 @@
           ]);
         } catch { resolve(null); }
       };
-      img.src = url;
+      img.src = coverUrl(url);
     });
   }
 
@@ -549,6 +552,9 @@
   function showSong(tr) {
     $('title').textContent = tr.name; $('artist').textContent = tr.artists;
     $('genre').textContent = tr.genre ? genreName(tr.genre) : '';
+    const cov = $('cover'); cov.textContent = '';
+    if (tr.image) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = coverUrl(tr.image); im.onerror = () => im.remove(); cov.append(im); }
+    cov.hidden = !tr.image;
     const box = $('songbox'); box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap');
   }
   function setStatus(txt, on) { $('status').textContent = txt; root.querySelector('.stage-dot').classList.toggle('on', Boolean(on)); }
