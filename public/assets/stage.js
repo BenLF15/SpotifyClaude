@@ -418,6 +418,7 @@
     for (let i = 0; i < 4; i++) st.cur[i] = lerp(st.cur[i], st.tgt[i], kc);
     st.e += (st.eT - st.e) * (1 - 0.94 ** (dt * 60));
     const b = RM ? 0 : Math.exp(-ph * 5) * (0.3 + st.e * 0.7) * (st.playing ? 1 : 0.2);
+    if (vid.frame) { if (now - uiT > 250) { uiT = now; updateUI(now); } return; }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     D[st.scene](clock, b, st.cur, st.e, beat && st.playing);
     ctx.globalCompositeOperation = 'source-over';

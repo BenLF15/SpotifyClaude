@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07p',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🎬',
+        t: ['Video im Vollbild', 'Full-screen video', 'Clip en plein écran', 'Vídeo a pantalla completa', 'Video a schermo intero', 'Video i helskärm', 'Video i fuld skærm'],
+        d: ['Läuft ein Musikvideo, füllt es den ganzen Bildschirm – davor nur noch Titel und Interpret.', 'When a music video plays it fills the whole screen – with just title and artist in front.', 'Quand un clip tourne, il remplit tout l’écran – avec seulement le titre et l’artiste devant.', 'Cuando suena un videoclip, llena toda la pantalla, solo con título y artista delante.', 'Quando parte un video musicale riempie tutto lo schermo, con davanti solo titolo e artista.', 'När en musikvideo spelas fyller den hela skärmen – bara titel och artist framför.', 'Når en musikvideo kører, fylder den hele skærmen – kun med titel og kunstner foran.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07o',
     date: '2026-12-07',
     items: [
