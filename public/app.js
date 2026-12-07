@@ -3637,8 +3637,16 @@
     const slide = $(`#story .st-slide[data-i="${story.i}"]`);
     $$('.st-num', slide).forEach((el) => { el.dataset.value = 0; countUp(el, Number(el.dataset.count)); });
     if (cur.scratch) requestAnimationFrame(() => initScratch(slide));
-    clearTimeout(story.revealT);
-    if (cur.reveal && !back && !reduceMotion) story.revealT = setTimeout(() => { if (story.slides[story.i] === cur) { confetti(slide, 40); navigator.vibrate?.(15); } }, 1750);
+    clearTimeout(story.revealT); clearTimeout(story.revealT2);
+    if (cur.reveal) {
+      // Liste & Text bleiben bis zur Enthüllung komplett unsichtbar
+      if (back || reduceMotion) slide.classList.add('revealed');
+      else {
+        slide.classList.remove('revealed');
+        story.revealT2 = setTimeout(() => { if (story.slides[story.i] === cur) slide.classList.add('revealed'); }, 1550);
+        story.revealT = setTimeout(() => { if (story.slides[story.i] === cur) { confetti(slide, 40); navigator.vibrate?.(15); } }, 1750);
+      }
+    }
     music.play(cur.track, { next: story.slides[story.i + 1]?.track, style: back ? 'cut' : cur.fx });
     if (story.slides[story.i].outro) {
       setTimeout(() => confetti($('.st-fx', slide), 50), 300);
