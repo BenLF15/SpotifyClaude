@@ -3299,9 +3299,8 @@
     }
     // Musik-Phasen
     if ((d.phases || []).length >= 2) {
-      const range = (ph) => `${monthName(ph * 4 + 1, 'short')} – ${monthName(ph * 4 + 4, 'short')}`;
       X.phases = { cls: 'st-phases', track: choose(d.phases[d.phases.length - 1]?.track, d.phases[0]?.track, tracks[2]), html: `<p class="st-kicker">${esc(t('story.phasesKicker'))}</p><h2>${esc(t('story.phasesTitle'))}</h2>
-        <div class="st-phase-line">${d.phases.map((p, i) => `<div class="st-phase" style="--i:${i}"><span class="st-ph-n">${esc(t('story.phase', { n: i + 1 }))}</span><small>${esc(range(p.phase))}</small>
+        <div class="st-phase-line">${d.phases.map((p, i) => `<div class="st-phase" style="--i:${i}">
           <div class="st-photo round">${imgOrPlaceholder(p.image, p.name)}</div><b>${esc(p.name)}</b>${p.track ? `<small>♪ ${esc(p.track.name)}</small>` : ''}</div>`).join('')}</div>` };
     }
     // Dauerschleife
@@ -3352,9 +3351,6 @@
       s.style = editionColors(ed.key, s.colors);
       if (!s.outro && i > 0) s.tr = ed.tr[i % ed.tr.length];
     });
-    // Intro: Name der Edition
-    const intro = out.find((s) => s.cls === 'st-intro');
-    if (intro && !intro.html.includes('st-ed')) intro.html = intro.html.replace('</h2>', `</h2><p class="st-ed">${esc(t('story.edition', { name: t(`ed.${ed.key}`) }))}</p>`);
     out.edition = ed.key;
     return out;
   }
