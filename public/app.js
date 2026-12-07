@@ -1085,14 +1085,18 @@
     // längste Serie über den ganzen Verlauf (nicht nur im gewählten Zeitraum und nicht die aktuelle)
     const best = d.overview.bestStreak;
     const streak = best ? best.len : longestStreak(daily);
+    // aktuelle / längste Serie – ist die aktuelle Serie zugleich der Rekord, nur eine Zahl
+    const now = d.overview.currentStreak ?? 0;
+    const streakTile = now >= streak && now > 0
+      ? insight('flame', 'insight.streakNow', tn('unit.day', now, { n: fmt(now) }), t('insight.streakRecord'))
+      : insight('flame', 'insight.streakNow', `${fmt(now)} / ${tn('unit.day', streak, { n: fmt(streak) })}`, t('insight.streakCurBest'));
     const topGenre = d.genres.items[0];
     $('#insights').innerHTML = [
       peak.v > 0 ? insight('clock', 'insight.favTime', `${DAYS[peak.d]} · ${hourRange(peak.h)}`) : insight('clock', 'insight.favTime', '–'),
       bestDay?.minutes
         ? insight('star', 'insight.bestDay', dateFmt.format(parseDay(bestDay.day)), `${fmt(bestDay.minutes)} ${t('unit.min')}`)
         : insight('star', 'insight.bestDay', '–'),
-      insight('flame', 'insight.streak', tn('unit.day', streak, { n: fmt(streak) }),
-        t('insight.inARow')),
+      streakTile,
       d.overview.newArtists != null
         ? insight('spark', 'insight.discovered', t('unit.artists', { n: fmt(d.overview.newArtists) }))
         : insight('tag', 'insight.topGenre', topGenre ? genreName(topGenre.genre) : '–', topGenre ? `${Math.round(topGenre.share * 100)} %` : ''),

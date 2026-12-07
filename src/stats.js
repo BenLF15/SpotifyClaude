@@ -39,7 +39,7 @@ function longestRun(days) {
     if (cur.len > best.len) best = { ...cur };
     prev = t;
   }
-  return best;
+  return { ...best, last: cur };
 }
 
 export async function overview(userId, days) {
@@ -92,7 +92,14 @@ export async function overview(userId, days) {
     lastPlay: first.rows[0].last,
     totalPlays: first.rows[0].total,
     newArtists: days ? fresh.rows[0].n : null,
-    bestStreak: longestRun(allDays.rows.map((r) => r.day)),
+    ...(() => {
+      // längste Serie über den ganzen Verlauf + aktuelle Serie (endet heute oder gestern, sonst 0)
+      const run = longestRun(allDays.rows.map((r) => r.day));
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+      const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+      const current = run.last && (run.last.to === today || run.last.to === yesterday) ? run.last.len : 0;
+      return { bestStreak: { len: run.len, from: run.from, to: run.to }, currentStreak: current };
+    })(),
   };
 }
 

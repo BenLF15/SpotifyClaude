@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07b',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🔥', go: 'overview',
+        t: ['Tagesserie', 'Daily streak', 'Série de jours', 'Racha diaria', 'Serie di giorni', 'Dagssvit', 'Dagsstribe'],
+        d: ['Auf der Startseite: aktuelle / längste Serie – ist die aktuelle dein Rekord, steht nur sie da.', 'On Home: current / longest streak – if your current one is the record, only it is shown.', 'Accueil : série actuelle / record – si l’actuelle est le record, elle seule s’affiche.', 'En inicio: racha actual / récord; si la actual es el récord, solo se muestra esa.', 'Nella home: serie attuale / record – se l’attuale è il record, compare solo lei.', 'På Start: nuvarande / längsta svit – är den nuvarande rekordet visas bara den.', 'På Start: nuværende / længste stribe – er den nuværende rekorden, vises kun den.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07a',
     date: '2026-12-07',
     items: [
