@@ -4407,7 +4407,7 @@
     el.innerHTML = `<header class="card-head"><div><h2>🕰️ ${esc(t('otd.title'))}</h2><p class="muted small">${esc(sub)}</p></div></header>
       <div class="otd-hero">
         ${imgOrPlaceholder(x.image, x.name)}
-        <p><b>${esc(x.name)}</b><small>${esc(x.artists)}</small><small>${esc(t('otd.stats', { n: fmt(x.plays), m: fmt(x.minutes) }))}</small></p>
+        <p><b>${esc(x.name)}</b><small>${esc(x.artists)}</small></p>
         <button type="button" class="otd-play" data-otd-play="${esc(x.id)}" aria-label="${esc(t('otd.play'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
       </div>
       <p class="muted small otd-next">${esc(t('otd.next', { d: new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDay(d.nextChange)) }))}</p>`;

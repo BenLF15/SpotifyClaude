@@ -4014,4 +4014,3 @@ html, body { overscroll-behavior-y: contain; }
 .otd-hero small { color: var(--text-3); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .otd-hero .otd-play { width: 46px; height: 46px; }
 .otd-next { margin: 10px 0 0; font-size: 0.74rem; }
-.otd-hero small:last-child { white-space: normal; }
