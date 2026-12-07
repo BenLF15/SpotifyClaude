@@ -800,7 +800,7 @@
     return s;
   };
   const navKey = (s) => (s ? [s.panel, s.tab || '', s.view || '', s.studio || ''].join('|') : '');
-  const overlayOpen = (o) => (o === 'lift' ? Boolean($('.store-lift')) : Boolean(document.getElementById(o)?.open));
+  const overlayOpen = (o) => (o === 'lift' ? Boolean($('.store-lift')) : o === 'turntable' ? Boolean($('#turntable.on')) : Boolean(document.getElementById(o)?.open));
 
   // nach jeder Änderung aufrufen: legt bei neuem Stand einen Verlaufseintrag an
   function navSync() {
@@ -871,6 +871,7 @@
       const dlg = [...document.querySelectorAll('dialog[open]')].pop();
       if (dlg) { dlg._navBack = true; dlg.close(); return; }
       if ($('.store-lift')) { storePut(true); return; }
+      if ($('#turntable.on')) { closeTurntable(true); return; }
       // 2) vorherigen Stand wiederherstellen (unterster Eintrag = Startseite)
       navRestore(e.state?.s || { panel: 'overview' });
     });
@@ -2286,7 +2287,7 @@
     state.trends = null;
     state.ranking = null;
     history.days = [];
-    const jobs = [loadDashboard(), loadFriends(), loadRecords()];
+    const jobs = [loadDashboard(), loadFriends(), loadRecords(), loadOnThisDay()];
     if (state.panel === 'history') jobs.push(loadHistory(true));
     if (state.panel === 'trends') jobs.push(loadTrends(), loadRanking());
     await Promise.all(jobs);
@@ -4074,6 +4075,43 @@
     el.hidden = false;
   }
 
+  // ================================================================ Heute vor einem Jahr
+  const otd = { data: null, year: null, loading: false };
+  async function loadOnThisDay() {
+    if (otd.loading || !state.spotify) return;
+    otd.loading = true;
+    try { otd.data = await api('/api/onthisday'); otd.year = otd.data.years[0]?.year ?? null; renderOnThisDay(); } catch { /* egal */ } finally { otd.loading = false; }
+  }
+  function renderOnThisDay() {
+    const el = $('#otd-card');
+    if (!el) return;
+    const d = otd.data;
+    if (!d?.years?.length) { el.hidden = true; return; }
+    const cur = d.years.find((x) => x.year === otd.year) || d.years[0];
+    const ago = new Date().getFullYear() - cur.year;
+    el.innerHTML = `<header class="card-head"><div><h2>🕰️ ${esc(t('otd.title'))}</h2>
+        <p class="muted small">${esc(t(ago === 1 ? 'otd.subOne' : 'otd.sub', { n: ago, d: longDate.format(parseDay(d.day)) }))} · ${esc(t('n.minutes', { n: fmt(cur.minutes) }))}</p></div>
+        ${d.years.length > 1 ? `<div class="chips otd-years">${d.years.map((x) => `<button type="button" class="chip-btn" data-otd-year="${x.year}" aria-pressed="${x.year === cur.year}">${x.year}</button>`).join('')}</div>` : ''}</header>
+      <ol class="otd-list">${cur.tracks.map((x, i) => `<li style="--i:${i}">${imgOrPlaceholder(x.image, x.name)}<p><b>${esc(x.name)}</b><small>${esc(x.artists)} · ${fmt(x.plays)}×</small></p>
+        <button type="button" class="otd-play" data-otd-play="${esc(x.id)}" aria-label="${esc(t('otd.play'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></li>`).join('')}</ol>`;
+    el.hidden = false;
+  }
+  // Hörprobe eines Songs (läuft über den Platten-Player → stoppt beim Verlassen automatisch)
+  function playTrackPreview(id, btn) {
+    const key = `track:${id}`;
+    if (recPlayer.key === key && recPlayer.el && !recPlayer.el.paused) { stopRecordSong(); $$('.otd-play.on').forEach((b) => b.classList.remove('on')); return; }
+    stopRecordSong(true);
+    $$('.otd-play.on').forEach((b) => b.classList.remove('on'));
+    const a = new Audio(`/api/preview/${encodeURIComponent(id)}`);
+    a.muted = recPlayer.muted;
+    recPlayer.el = a; recPlayer.key = key;
+    btn?.classList.add('on', 'loading');
+    a.addEventListener('playing', () => btn?.classList.remove('loading'));
+    a.addEventListener('ended', () => btn?.classList.remove('on'));
+    a.addEventListener('error', () => { btn?.classList.remove('on', 'loading'); toast(t('recplay.none'), true); });
+    a.play().catch(() => btn?.classList.remove('on', 'loading'));
+  }
+
   // Story direkt von der Startseite starten (Rückblick des aktuellen Jahres laden, dann abspielen)
   async function playWrappedStory() {
     const year = defaultWrappedYear();
@@ -5175,7 +5213,7 @@
       loadRecords({ silent: false });
       return;
     }
-    const tabs = ['collection', 'shop', 'earn'].map((k) =>
+    const tabs = ['collection', 'sets', 'shop', 'earn'].map((k) =>
       `<button type="button" class="chip-btn" data-rec-tab="${k}" aria-pressed="${rec.tab === k}">${esc(t(`rec.tab.${k}`))}</button>`).join('');
     let body = '';
     if (rec.tab === 'collection') {
@@ -5206,6 +5244,19 @@
           <div class="ex-row">${ex}</div></section>
         <section class="card"><header class="card-head"><h2>${esc(t('rec.rarityTitle'))}</h2></header>
           <ul class="rarity-legend">${RARITIES.map((r) => `<li>${rarityBadge(r)}<span>${esc(t(cdPage ? `rec.cv.${r}` : `rec.v.${r}`))}</span><small>${esc(t(cdPage ? `rec.cdPrice.${r}` : `rec.price.${r}`))}</small></li>`).join('')}</ul></section>`;
+    } else if (rec.tab === 'sets') {
+      // Sammel-Sets: je Künstler die meistgehörten Alben
+      const sets = d.sets || [];
+      const done = sets.filter((x) => x.complete).length;
+      body = `<section class="card"><header class="card-head"><div><h2>🧩 ${esc(t('sets.title'))}</h2>
+          <p class="muted small">${esc(t('sets.sub'))} · ${esc(t('sets.done', { n: fmt(done), m: fmt(sets.length) }))}</p></div></header>
+        ${sets.length ? `<div class="set-grid">${sets.map((x, i) => `<article class="set-card${x.complete ? ' complete' : ''}" style="--i:${i}">
+          <div class="set-head"><b>${esc(x.artist)}</b>${x.complete ? `<span class="set-done">✓ ${esc(t('sets.complete'))}</span>` : `<span class="set-count">${x.owned}/${x.total}</span>`}</div>
+          <div class="set-bar"><i style="width:${Math.round((x.owned / x.total) * 100)}%"></i></div>
+          <div class="set-albums">${x.albums.map((a) => `<span class="set-alb${a.owned ? ' own' : ''}" title="${esc(a.album)}">${a.owned ? imgOrPlaceholder(a.image, a.album) : '<em>?</em>'}</span>`).join('')}</div>
+          <p class="set-reward">${x.complete ? esc(t('sets.earned')) : esc(t('sets.reward'))} ${noteIcon(x.reward.platinum ? 'platinum' : 'gold')} 1 ${esc(t(x.reward.platinum ? 'note.platinum' : 'note.gold'))}</p>
+        </article>`).join('')}</div>` : `<p class="muted">${esc(t('sets.empty'))}</p>`}
+        <div class="rec-cta"><button type="button" class="btn btn-primary" data-rec-tab="shop">🛍️ ${esc(t('rec.toShop'))}</button></div></section>`;
     } else {
       const groups = ['start', 'social', 'minutes', 'streak', 'variety', 'collector', 'recurring'];
       const srcTitle = (s) => {
@@ -5422,7 +5473,7 @@
       const p = e.target.closest('.rp-pill[data-rp-play]');
       if (p && recPlayer.el) { delete p.dataset.rpPlay; recPlayer.el.play().then(() => recFade(recPlayer.el, 0.8, 600)).catch(() => {}); }
     }, true);
-    $('#record-dialog').addEventListener('close', () => { if (!$('.store-lift')) stopRecordSong(); });
+    $('#record-dialog').addEventListener('close', () => { if (!$('.store-lift') && !tt.open) stopRecordSong(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopRecordSong(true); });
     window.addEventListener('pagehide', () => stopRecordSong(true));
     document.addEventListener('freeze', () => stopRecordSong(true));
@@ -5458,13 +5509,63 @@
         </dl>
         <div class="profile-actions">
           ${!owned ? `<button type="button" class="btn btn-primary" data-buy="${esc(r.id)}" ${lack ? 'disabled' : ''}>${rec.data?.free ? `<s>${noteIcon(r.price.tier)} ${fmt(r.price.amount)}</s> 🎁 ${esc(t('rec.free'))}` : `${noteIcon(r.price.tier)} ${fmt(r.price.amount)}`} · ${esc(lack ? t('rec.missing', { n: fmt(lack), tier: t(`note.${r.price.tier}`) }) : t('rec.buy'))}</button>` : ''}
+          ${owned ? `<button type="button" class="btn btn-ghost" data-turntable>${isCd ? '💿' : '🎚️'} ${esc(t(isCd ? 'tt.insert' : 'tt.put'))}</button>` : ''}
           ${realAlbum(r.album_id) ? `<a class="btn btn-ghost" href="https://open.spotify.com/${isCd ? 'track' : 'album'}/${esc(r.album_id)}" target="_blank" rel="noopener">${LINK_ICON}<span>${esc(t(isCd ? 'rec.listenTrack' : 'rec.listen'))}</span></a>` : ''}
         </div>
       </div>`;
     if (!dlg.open) dlg.showModal();
+    tt.current = r;
     playRecordSong(r, $('#record-body .rd-info'));
     if (isNew) setTimeout(() => confetti($('.rd-fx', dlg), r.rarity === 'mythic' ? 110 : r.rarity === 'legendary' ? 70 : 40), 250);
   }
+
+  // ================================================================ Plattenspieler
+  // Eine Platte/CD aus der Sammlung auflegen: Vollbild-Deck, Teller dreht, Tonarm senkt sich, Hörprobe läuft.
+  const tt = { open: false, current: null, playing: false };
+  function openTurntable(r = tt.current) {
+    if (!r) return;
+    tt.open = true;
+    const isCd = r.kind === 'cd';
+    let el = $('#turntable');
+    if (!el) { el = document.createElement('div'); el.id = 'turntable'; el.className = 'turntable'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
+    el.className = `turntable${isCd ? ' is-cd' : ''} r-${r.rarity}`;
+    el.innerHTML = `<button type="button" class="tt-close" data-tt-close aria-label="${esc(t('tour.close'))}">✕</button>
+      <div class="tt-deck">
+        <div class="tt-platter"><div class="tt-disc" style="--hue:${r.hue ?? 0}"><span class="tt-label">${imgOrPlaceholder(r.image, r.album)}</span></div></div>
+        ${isCd ? '' : '<div class="tt-arm"><i class="tt-pivot"></i><i class="tt-rod"></i><i class="tt-head"></i></div>'}
+        <div class="tt-leds"><i></i><i></i></div>
+      </div>
+      <div class="tt-info">${rarityBadge(r.rarity)}<h2>${esc(r.album)}</h2><p>${esc(r.artist)}</p><div class="tt-pill-host"></div>
+        <button type="button" class="btn btn-primary tt-toggle" data-tt-toggle>⏸ ${esc(t('tt.stop'))}</button></div>`;
+    requestAnimationFrame(() => el.classList.add('on'));
+    $('#record-dialog')?.open && $('#record-dialog').close();
+    setTimeout(() => ttPlay(true), reduceMotion ? 0 : 700);
+    // erst nachdem der Platten-Dialog seinen Verlaufsschritt zurückgenommen hat
+    setTimeout(() => { if (tt.open) navOverlayOpened('turntable'); }, 450);
+  }
+  function ttPlay(on) {
+    const el = $('#turntable');
+    if (!el) return;
+    tt.playing = on;
+    el.classList.toggle('playing', on);
+    $('[data-tt-toggle]', el).innerHTML = on ? `⏸ ${esc(t('tt.stop'))}` : `▶ ${esc(t('tt.play'))}`;
+    if (on) playRecordSong(tt.current, $('.tt-pill-host', el)); else stopRecordSong();
+  }
+  function closeTurntable(viaBack = false) {
+    const el = $('#turntable');
+    if (!el) return;
+    tt.open = false;
+    stopRecordSong();
+    el.classList.remove('on', 'playing');
+    setTimeout(() => el.remove(), 350);
+    navOverlayClosed?.('turntable', viaBack === true);
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-turntable]')) { openTurntable(); return; }
+    if (e.target.closest('[data-tt-close]')) { closeTurntable(); return; }
+    if (e.target.closest('[data-tt-toggle]')) { ttPlay(!tt.playing); }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tt.open) closeTurntable(); });
 
   async function buyRecord(id) {
     const d = rec.data;
@@ -5677,6 +5778,10 @@
       if (dar) { openDetail('artist', dar.dataset.detailArtist); return; }
       if (e.target.closest('[data-story-start]')) { openStory(); return; }
       if (e.target.closest('[data-wrapped-story]')) { playWrappedStory(); return; }
+      const oy = e.target.closest('[data-otd-year]');
+      if (oy) { otd.year = Number(oy.dataset.otdYear); renderOnThisDay(); return; }
+      const op = e.target.closest('[data-otd-play]');
+      if (op) { playTrackPreview(op.dataset.otdPlay, op); return; }
       const wy = e.target.closest('[data-wrapped-year]');
       if (wy) { loadWrapped(Number(wy.dataset.wrappedYear)); return; }
       const pd = e.target.closest('[data-promo-dismiss]');

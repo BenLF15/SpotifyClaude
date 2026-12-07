@@ -934,3 +934,32 @@ export async function friendCollection(account, friendId) {
   const { attachFame } = await import('./fame.js');
   return { friend: rows[0], collection: await attachFame(items) };
 }
+
+// ================================================================ Heute vor einem Jahr
+/** Was am heutigen Kalendertag in früheren Jahren lief (bis zu 5 Jahre zurück): Minuten + Top-Songs. */
+export async function onThisDay(userId) {
+  const today = todayLocal();
+  const [y, m, d] = today.split('-').map(Number);
+  const { rows } = await query(
+    `WITH p AS (
+       SELECT extract(year FROM pl.played_at AT TIME ZONE $1)::int AS y, pl.track_id, pl.ms_played
+         FROM plays pl
+        WHERE pl.user_id = $2
+          AND extract(month FROM pl.played_at AT TIME ZONE $1) = $3 AND extract(day FROM pl.played_at AT TIME ZONE $1) = $4
+          AND extract(year FROM pl.played_at AT TIME ZONE $1) BETWEEN $5 - 5 AND $5 - 1
+     ),
+     tot AS (SELECT y, round(sum(ms_played) / 60000.0)::int AS minutes, count(*) AS plays FROM p GROUP BY y),
+     tr AS (SELECT y, track_id, count(*) AS n, row_number() OVER (PARTITION BY y ORDER BY count(*) DESC, sum(ms_played) DESC) AS rn FROM p GROUP BY y, track_id)
+     SELECT tot.y, tot.minutes, tot.plays, t.id, t.name, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS image, tr.n
+       FROM tot JOIN tr ON tr.y = tot.y AND tr.rn <= 5 JOIN tracks t ON t.id = tr.track_id
+      ORDER BY tot.y DESC, tr.rn`,
+    [TZ(), userId, m, d, y],
+  );
+  const years = [];
+  for (const r of rows) {
+    let e = years.find((x) => x.year === r.y);
+    if (!e) { e = { year: r.y, minutes: r.minutes, plays: Number(r.plays), tracks: [] }; years.push(e); }
+    e.tracks.push({ id: r.id, name: r.name, artists: r.artists, image: r.image, plays: Number(r.n) });
+  }
+  return { day: today, years };
+}

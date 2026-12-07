@@ -662,6 +662,7 @@ api.get(
 api.get('/search', wrap(async (req, res) => res.json(await features.search(req.sid, req.query.q))));
 api.get('/track/:id', wrap(async (req, res) => res.json(await features.trackDetail(req.sid, String(req.params.id).slice(0, 64)))));
 api.get('/artist', wrap(async (req, res) => res.json(await features.artistDetail(req.sid, String(req.query.name || '').slice(0, 200)))));
+api.get('/onthisday', wrap(async (req, res) => res.json(await features.onThisDay(req.sid))));
 api.get('/milestones', wrap(async (req, res) => res.json(await features.milestones(req.sid, req.account.milestones_seen || []))));
 api.post(
   '/milestones/seen',

@@ -110,6 +110,7 @@ async function albumPool(userId) {
         id: `${crypto.createHash('sha1').update(a.key).digest('hex').slice(0, 12)}-${rarity}`,
         kind: 'record',
         rarity,
+        plays: Number(a.plays) || 0,
         artist: a.artist,
         album: a.album,
         album_id: a.album_id,
@@ -282,6 +283,34 @@ async function grant(accountId, awards) {
   return rows;
 }
 
+// ================================================================ Sammel-Sets
+// Pro Künstler bilden seine meistgehörten Alben (mind. 3, höchstens 6) ein Set. Ist es komplett (egal in welcher
+// Seltenheit), gibt es einmalig Bonus-Noten: 1 Gold, bei 5–6 Alben 1 Platin.
+const SET_MIN = 3;
+const SET_MAX = 6;
+const baseOfId = (id) => String(id).replace(/-(cd-)?(common|rare|epic|legendary|mythic)$/, '');
+function computeSets(pool, collection) {
+  const owned = new Set(collection.filter((r) => r.kind !== 'cd').map((r) => baseOfId(r.id)));
+  const byArtist = new Map();
+  for (const it of pool) {
+    const base = baseOfId(it.id);
+    const k = String(it.artist || '').toLowerCase();
+    if (!byArtist.has(k)) byArtist.set(k, { artist: it.artist, albums: new Map() });
+    const a = byArtist.get(k);
+    if (!a.albums.has(base)) a.albums.set(base, { base, album: it.album, image: it.image, plays: it.plays || 0 });
+  }
+  const sets = [];
+  for (const [k, a] of byArtist) {
+    const albums = [...a.albums.values()].sort((x, y) => y.plays - x.plays).slice(0, SET_MAX);
+    if (albums.length < SET_MIN) continue;
+    const list = albums.map((x) => ({ album: x.album, image: x.image, owned: owned.has(x.base) }));
+    const have = list.filter((x) => x.owned).length;
+    sets.push({ key: k, artist: a.artist, total: list.length, owned: have, complete: have === list.length, albums: list,
+      reward: list.length >= 5 ? { bronze: 0, silver: 0, gold: 0, platinum: 1 } : { bronze: 0, silver: 0, gold: 1, platinum: 0 } });
+  }
+  return sets.sort((x, y) => Number(y.complete) - Number(x.complete) || y.owned / y.total - x.owned / x.total || y.total - x.total).slice(0, 24);
+}
+
 /** Prüft alle Belohnungen und schreibt neue gut. Gibt die neu erhaltenen zurück. */
 export async function evaluate(account) {
   await query('UPDATE accounts SET notes_started_at = now() WHERE id = $1 AND notes_started_at IS NULL', [account.id]);
@@ -372,11 +401,16 @@ export async function overviewFor(account) {
   const free = Boolean(freeRow.rows[0]?.free_shop);
   const owned = new Set(collection.rows.map((r) => r.id));
   const { shopList, singleList } = await composeShop(account, year, week, pool, tpool, today, owned);
+  // Sammel-Sets: komplette Sets einmalig belohnen
+  const sets = computeSets(pool, collection.rows);
+  const setFresh = await grant(account.id, sets.filter((s) => s.complete).map((s) => ({ key: `set:${s.key}`, ...s.reward })));
+  if (setFresh.length) { fresh.push(...setFresh); Object.assign(balance, await balanceOf(account.id)); }
   const shop = shopList.map(({ tie, ...it }) => ({ ...it, owned: owned.has(it.id) }));
   const singles = singleList.map(({ tie, ...it }) => ({ ...it, owned: owned.has(it.id) }));
   return {
     balance,
     fresh,
+    sets,
     week: { year, week, day: today, resetsOn: dayShift(today, 1) },
     shop,
     singles,
