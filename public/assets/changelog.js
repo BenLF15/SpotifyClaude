@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07d',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🎨', go: 'wrapped',
+        t: ['Rückblick in deinen Farben', 'Wrapped in your colours', 'Rétro à tes couleurs', 'Resumen con tus colores', 'Riepilogo nei tuoi colori', 'Årskrönika i dina färger', 'Årets musik i dine farver'],
+        d: ['Jede Folie färbt sich passend: nach Cover und Foto, deinen Genres, der Jahreszeit und deiner Hörzeit.', 'Every slide takes matching colours: from covers and photos, your genres, the season and when you listen.', 'Chaque diapo prend ses couleurs : pochettes, photos, genres, saison et moment d’écoute.', 'Cada diapositiva toma sus colores: portadas y fotos, tus géneros, la estación y tu hora de escucha.', 'Ogni slide prende i suoi colori: copertine e foto, generi, stagione e orario di ascolto.', 'Varje bild får passande färger: omslag och foton, dina genrer, årstiden och när du lyssnar.', 'Hvert billede får passende farver: covers og fotos, dine genrer, årstiden og hvornår du lytter.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07c',
     date: '2026-12-07',
     items: [

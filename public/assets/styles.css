@@ -3662,3 +3662,21 @@ html, body { overscroll-behavior-y: contain; }
   .story.st-full .st-content { zoom: 1.22; }
 }
 .story[data-ed='duo'] .st-blobs { display: none; }
+
+/* ================================================================== Rückblick: Farben aus den eigenen Daten, weich ineinander */
+@property --b1 { syntax: '<color>'; inherits: true; initial-value: #1db954; }
+@property --b2 { syntax: '<color>'; inherits: true; initial-value: #0b0b0b; }
+@property --b3 { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+.story[data-ed] .st-slide { transition: opacity 0.45s, visibility 0.45s, --b1 1.2s ease, --b2 1.2s ease, --b3 1.2s ease; }
+/* Lichtflecken leuchten in der Akzentfarbe der Folie und wandern langsam */
+.story[data-ed] .st-blobs i:nth-child(1) { background: color-mix(in srgb, var(--b3) 55%, transparent); }
+.story[data-ed] .st-blobs i:nth-child(2) { background: color-mix(in srgb, var(--b2) 70%, transparent); }
+.story[data-ed] .st-blobs i:nth-child(3) { background: color-mix(in srgb, var(--b3) 35%, transparent); }
+/* Editionen mit Datenfarben statt fester Töne */
+.story[data-ed='aura'] .st-slide { background: radial-gradient(60% 50% at 30% 30%, color-mix(in srgb, var(--b1) 75%, transparent), transparent 70%), radial-gradient(50% 50% at 75% 70%, color-mix(in srgb, var(--b3) 60%, transparent), transparent 70%), var(--b2); }
+.story[data-ed='persona'] .st-slide { background: radial-gradient(rgba(255, 255, 255, 0.16) 1.5px, transparent 2px) 0 0 / 18px 18px, radial-gradient(70% 50% at 80% 10%, color-mix(in srgb, var(--b3) 45%, transparent), transparent 70%), linear-gradient(150deg, var(--b1), var(--b2)); }
+.story[data-ed='phases'] .st-slide { background: radial-gradient(80% 40% at 50% 0%, color-mix(in srgb, var(--b3) 55%, transparent), transparent 70%), linear-gradient(180deg, var(--b1), var(--b2)); }
+.story[data-ed='arcade'] h2, .story[data-ed='arcade'] .st-num { text-shadow: 0 0 8px var(--b3), 0 0 22px var(--b3); }
+.story[data-ed='arcade'] .st-slide { background: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--b3) 30%, transparent) 58.3%, transparent 59%),
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--b3) 22%, transparent) 0 1px, transparent 1px 44px) 0 58% / 100% 42% no-repeat, linear-gradient(180deg, var(--b1), var(--b2)); }
+.story[data-ed='arcade'] .st-opt { border-color: var(--b3); box-shadow: 0 0 12px color-mix(in srgb, var(--b3) 45%, transparent); }

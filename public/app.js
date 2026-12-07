@@ -3165,6 +3165,63 @@
     { key: 'arcade', tr: ['burst', 'wipe', 'spin', 'drop'], pal: [['#0b0f2b', '#020309'], ['#12052a', '#030108'], ['#04201a', '#010806'], ['#200a14', '#080205'], ['#0a1a2e', '#02050a'], ['#1d1405', '#070401']],
       order: ['intro', 'minutes', 'quizArtist', 'artist', 'song', 'onRepeat', 'rhythm', 'streak', 'first', 'outro'] },
   ];
+  const hexHue = (hex) => {
+    const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(String(hex || ''));
+    if (!m) return null;
+    const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255);
+    const mx = Math.max(r, g, b); const mn = Math.min(r, g, b); const dd = mx - mn;
+    if (!dd) return 0;
+    const h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4;
+    return Math.round((h * 60 + 360) % 360);
+  };
+  // Aus einem Farbton (+ optional zweitem/drittem) die Flächen einer Edition machen
+  function editionColors(ed, { h, h2 = null, h3 = null }) {
+    const H = (x) => Math.round(((x % 360) + 360) % 360);
+    const c = (x, s, l) => `hsl(${H(x)} ${s}% ${l}%)`;
+    const T = {
+      duo: [c(h, 85, 56), c(h2 ?? h + 150, 70, 24), c(h3 ?? h + 40, 95, 72)],
+      collage: [c(h, 40, 50), c(h2 ?? h + 12, 42, 27), c(h3 ?? h, 55, 78)],
+      aura: [c(h, 80, 55), c(h2 ?? h + 200, 45, 6), c(h3 ?? h + 60, 85, 62)],
+      persona: [c(h, 90, 55), c(h2 ?? h + 70, 85, 38), c(h3 ?? h + 180, 90, 66)],
+      phases: [c(h, 68, 62), c(h2 ?? h + 25, 55, 22), c(h3 ?? h - 30, 80, 78)],
+      arcade: [c(h, 70, 13), c(h2 ?? h + 20, 60, 4), c(h3 ?? h, 100, 62)],
+    }[ed] || [c(h, 80, 50), c(h + 40, 70, 20), c(h + 180, 90, 65)];
+    return `--b1:${T[0]};--b2:${T[1]};--b3:${T[2]}`;
+  }
+  // Hauptfarbe eines Bildes (Cover/Foto) – kräftige Pixel zählen mehr; null, wenn das Bild nicht lesbar ist
+  const imgHueCache = new Map();
+  function imageHue(url) {
+    if (!url) return Promise.resolve(null);
+    if (imgHueCache.has(url)) return imgHueCache.get(url);
+    const p = new Promise((resolve) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.referrerPolicy = 'no-referrer';
+      im.onload = () => {
+        try {
+          const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24;
+          const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0, 24, 24);
+          const px = cx.getImageData(0, 0, 24, 24).data;
+          let x = 0; let y = 0; let w = 0;
+          for (let i = 0; i < px.length; i += 4) {
+            const r = px[i] / 255; const g = px[i + 1] / 255; const b = px[i + 2] / 255;
+            const mx = Math.max(r, g, b); const mn = Math.min(r, g, b); const sat = mx - mn;
+            if (mx < 0.12 || sat < 0.12) continue;
+            const hh = hexHue(`#${[px[i], px[i + 1], px[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+            const wt = sat * sat * mx;
+            x += Math.cos((hh * Math.PI) / 180) * wt; y += Math.sin((hh * Math.PI) / 180) * wt; w += wt;
+          }
+          resolve(w > 0.4 ? Math.round(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360) : null);
+        } catch { resolve(null); }
+      };
+      im.onerror = () => resolve(null);
+      setTimeout(() => resolve(null), 4000);
+      im.src = url;
+    });
+    imgHueCache.set(url, p);
+    return p;
+  }
+
   const editionOf = (year) => EDITIONS[(((year - 2016) % EDITIONS.length) + EDITIONS.length) % EDITIONS.length];
   // feste „Zufallszahlen“ je Jahr (gleiche Reihenfolge bei jedem Abspielen)
   const seeded = (year, k) => { const v = Math.sin(year * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -3263,10 +3320,36 @@
 
     const all = { ...by, ...X };
     const out = ed.order.map((k) => all[k]).filter(Boolean);
-    // Folien, die die Edition nicht vorsieht, fallen weg; fehlt etwas, bleibt die Story trotzdem vollständig
+    // Farben: jede Folie bekommt eine Grundfarbe aus den eigenen Daten (Cover, Genre, Jahreszeit, Tageszeit …);
+    // die Edition bestimmt nur, wie kräftig/hell/dunkel daraus die Flächen werden. Kleine Verschiebung je Jahr.
+    const shift = ((d.year * 47) % 50) - 25;
+    const hueOfName = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+    const gHue = (g) => (g ? hexHue(genreColor(g.genre)) : null);
+    const seasonHue = (m) => ({ 12: 212, 1: 205, 2: 220, 3: 135, 4: 120, 5: 95, 6: 48, 7: 40, 8: 32, 9: 24, 10: 18, 11: 8 })[m] ?? 200;
+    const hourHue = (h) => (h >= 5 && h < 10 ? 18 : h < 17 ? 44 : h < 21 ? 320 : 245);
+    const baseHue = gHue(d.genres[0]) ?? hueOfName(a1?.name);
+    const keyOf = (s) => Object.keys(all).find((k) => all[k] === s);
+    const plan = {
+      intro: { h: baseHue + 160, h3: baseHue },
+      minutes: { h: seasonHue(d.topMonth) },
+      artist: { h: hueOfName(a1?.name), img: a1?.image },
+      song: { h: hueOfName(s1?.name), img: s1?.image },
+      genres: { h: gHue(d.genres[0]), h3: gHue(d.genres[1]) },
+      rhythm: { h: hourHue(d.peakHour) },
+      streak: { h: 18, h3: 42 },
+      first: { h: 200, img: d.firstSong?.image },
+      phases: { h: hueOfName(d.phases?.[0]?.name), h2: hueOfName(d.phases?.at(-1)?.name), h3: hueOfName(d.phases?.[1]?.name) },
+      onRepeat: { h: hueOfName(d.onRepeat?.name), img: d.onRepeat?.image },
+      wall: { h: hueOfName(d.topArtists[1]?.name) },
+      aura: { h: gHue(d.genres[0]), h3: gHue(d.genres[1]) },
+      outro: { h: baseHue + 60, h3: hueOfName(a1?.name) },
+    };
     out.forEach((s, i) => {
-      const p = ed.pal[i % ed.pal.length];
-      s.style = `--b1:${p[0]};--b2:${p[1]}`;
+      const k = keyOf(s);
+      const pl = plan[k] || { h: baseHue + 40 + i * 53 }; // Quiz & Co.: rund um die Grundfarbe verteilt
+      s.colors = { h: ((pl.h ?? baseHue) + shift + 360) % 360, h2: pl.h2 != null ? (pl.h2 + shift + 360) % 360 : null, h3: pl.h3 != null ? (pl.h3 + shift + 360) % 360 : null };
+      s.colorImg = pl.img || null;
+      s.style = editionColors(ed.key, s.colors);
       if (!s.outro && i > 0) s.tr = ed.tr[i % ed.tr.length];
     });
     // Intro: Name der Edition
@@ -3457,6 +3540,17 @@
     }
     story.prev = null;
     storyGo(0);
+    // Farben aus Covern/Fotos nachladen (gleiten weich hinein)
+    story.slides.forEach((s, i) => {
+      if (!s.colorImg) return;
+      imageHue(s.colorImg).then((h) => {
+        if (h == null || !dlg.open) return;
+        const el = $(`#story .st-slide[data-i="${i}"]`);
+        if (!el) return;
+        const css = editionColors(story.slides.edition, { ...s.colors, h: (h + 360) % 360 });
+        css.split(';').forEach((kv) => { const [k, v] = kv.split(':'); el.style.setProperty(k, v); });
+      });
+    });
     music.unlock(); // im Klick: Audio entsperren, zweites Deck lädt schon den nächsten Song
   }
 
