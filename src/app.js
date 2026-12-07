@@ -16,6 +16,7 @@ import { isEnriching, startScheduler, syncAllDue, triggerEnrich, triggerSync } f
 import { coverProxy } from './covers.js';
 import { apiBlock } from './sync.js';
 import * as preview from './preview.js';
+import * as concerts from './concerts.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -664,6 +665,11 @@ api.get('/track/:id', wrap(async (req, res) => res.json(await features.trackDeta
 api.get('/artist', wrap(async (req, res) => res.json(await features.artistDetail(req.sid, String(req.query.name || '').slice(0, 200)))));
 api.get('/playlists', wrap(async (req, res) => res.json({ playlists: await features.myPlaylists(req.account, { fresh: req.query.fresh === '1' }) })));
 api.get('/playlists/:id/tracks', wrap(async (req, res) => res.json({ tracks: await features.playlistTracks(req.account, req.params.id) })));
+api.get('/concerts', wrap(async (req, res) => res.json(await concerts.concertTips(req.account))));
+api.post('/me/concerts', express.json({ limit: '2kb' }), wrap(async (req, res) => {
+  await concerts.saveConcertLocation(req.account.id, req.body || {});
+  res.json({ ok: true, location: await concerts.concertLocation(req.account.id) });
+}));
 api.get('/onthisday', wrap(async (req, res) => res.json(await features.onThisDay(req.sid))));
 api.get('/milestones', wrap(async (req, res) => res.json(await features.milestones(req.sid, req.account.milestones_seen || []))));
 api.post(

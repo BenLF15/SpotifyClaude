@@ -315,3 +315,14 @@ CREATE TABLE IF NOT EXISTS shop_fill (
 -- Erscheinungsjahr des Albums (für das „Hör-Alter“ im Rückblick); aus der Spotify-API bzw. per iTunes nachgeladen
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS release_year smallint;
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS release_checked_at timestamptz;
+
+-- Konzert-Tipps: Ort je Konto + Zwischenspeicher der Konzertdaten (Ticketmaster/Bandsintown)
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS concert_city text;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS concert_lat double precision;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS concert_lon double precision;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS concert_radius integer;
+CREATE TABLE IF NOT EXISTS concert_cache (
+  key        text PRIMARY KEY,
+  data       jsonb NOT NULL,
+  fetched_at timestamptz NOT NULL DEFAULT now()
+);

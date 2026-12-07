@@ -3983,3 +3983,16 @@ html, body { overscroll-behavior-y: contain; }
 .gs-row b, .gs-row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gs-row small { color: var(--text-3); font-size: 0.78rem; }
 .gs-bar input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+
+/* ================================================================== Konzert-Tipps */
+.ct-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ct-list li { display: flex; align-items: center; gap: 12px; animation: st-in 0.5s var(--ease) both; animation-delay: calc(var(--i) * 60ms); }
+.ct-date { flex: none; width: 46px; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent); line-height: 1.1; }
+.ct-date b { font-size: 1.2rem; } .ct-date small { font-size: 0.68rem; text-transform: uppercase; font-weight: 700; }
+.ct-list img, .ct-list .placeholder { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
+.ct-list p { margin: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ct-list p b, .ct-list p small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-list p small { color: var(--text-3); font-size: 0.76rem; }
+.ct-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.ct-form input[type=text], .ct-form select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.ct-form p { flex-basis: 100%; margin: 0; }

@@ -2289,7 +2289,7 @@
     state.trends = null;
     state.ranking = null;
     history.days = [];
-    const jobs = [loadDashboard(), loadFriends(), loadRecords(), loadOnThisDay()];
+    const jobs = [loadDashboard(), loadFriends(), loadRecords(), loadOnThisDay(), loadConcerts()];
     if (state.panel === 'history') jobs.push(loadHistory(true));
     if (state.panel === 'trends') jobs.push(loadTrends(), loadRanking());
     await Promise.all(jobs);
@@ -4245,6 +4245,60 @@
     });
   }
 
+  // ================================================================ Konzert-Tipps
+  const ct = { data: null, geo: null };
+  async function loadConcerts() {
+    if (!state.spotify) return;
+    try { ct.data = await api('/api/concerts'); } catch { ct.data = null; }
+    renderConcerts();
+    renderConcertSettings();
+  }
+  function renderConcerts() {
+    const el = $('#concerts-card');
+    if (!el) return;
+    const d = ct.data;
+    if (!d?.enabled) { el.hidden = true; return; }
+    if (!d.location) {
+      el.innerHTML = `<header class="card-head"><div><h2>🎤 ${esc(t('ct.title'))}</h2><p class="muted small">${esc(t('ct.noLocation'))}</p></div></header>
+        <button type="button" class="btn btn-ghost btn-sm" data-goto="profile">${esc(t('ct.setLocation'))}</button>`;
+      el.hidden = false; return;
+    }
+    const where = d.location.city || t('ct.nearYou');
+    const dfmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    el.innerHTML = `<header class="card-head"><div><h2>🎤 ${esc(t('ct.title'))}</h2><p class="muted small">${esc(t('ct.sub', { place: where, km: d.location.radius }))}</p></div></header>
+      ${d.events.length ? `<ol class="ct-list">${d.events.slice(0, 6).map((e, i) => `<li style="--i:${i}">
+        <span class="ct-date"><b>${esc(new Intl.DateTimeFormat(LOCALE, { day: 'numeric' }).format(parseDay(e.date)))}</b><small>${esc(new Intl.DateTimeFormat(LOCALE, { month: 'short' }).format(parseDay(e.date)))}</small></span>
+        ${imgOrPlaceholder(e.artistImage || e.image, e.artist)}
+        <p><b>${esc(e.artist)}</b><small>${esc([e.venue, e.city].filter(Boolean).join(', '))}${e.distance != null ? ` · ${fmt(e.distance)} km` : ''}</small><small>${esc(dfmt.format(parseDay(e.date)))}${e.time ? ` · ${esc(e.time.slice(0, 5))}` : ''}</small></p>
+        ${e.url ? `<a class="btn btn-primary btn-xs" href="${esc(e.url)}" target="_blank" rel="noopener">${esc(t('ct.tickets'))}</a>` : ''}</li>`).join('')}</ol>`
+        : `<p class="muted">${esc(t('ct.none'))}</p>`}`;
+    el.hidden = false;
+  }
+  function renderConcertSettings() {
+    const box = $('#concert-settings');
+    if (!box) return;
+    box.hidden = !ct.data?.enabled;
+    const loc = ct.data?.location;
+    if (loc) { $('#ct-city').value = loc.city || ''; $('#ct-radius').value = String(loc.radius || 100); }
+    $('#ct-status').textContent = loc ? (loc.lat != null ? t('ct.usingLocation') : t('ct.usingCity', { c: loc.city })) : '';
+  }
+  async function saveConcertSettings(withGeo = false) {
+    const body = { city: $('#ct-city').value.trim(), radius: Number($('#ct-radius').value), lat: null, lon: null };
+    if (withGeo && ct.geo) { body.lat = ct.geo.lat; body.lon = ct.geo.lon; }
+    try { await postJSON('/api/me/concerts', body); toast(t('toast.saved')); await loadConcerts(); } catch (err) { toast(errMsg(err), true); }
+  }
+  function bindConcerts() {
+    $('#ct-save')?.addEventListener('click', () => saveConcertSettings(false));
+    $('#ct-geo')?.addEventListener('click', () => {
+      if (!navigator.geolocation) { toast(t('ct.geoFail'), true); return; }
+      $('#ct-status').textContent = t('ct.locating');
+      navigator.geolocation.getCurrentPosition((pos) => {
+        ct.geo = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        saveConcertSettings(true);
+      }, () => { $('#ct-status').textContent = ''; toast(t('ct.geoFail'), true); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 3600e3 });
+    });
+  }
+
   // ================================================================ Heute vor einem Jahr
   const otd = { data: null, year: null, loading: false };
   async function loadOnThisDay() {
@@ -6054,6 +6108,7 @@
     bindPullToRefresh();
     bindPlaylists();
     bindGlobalSearch();
+    bindConcerts();
     bindOffscreenPause();
     bindAutoHideTopbar();
     const justConnected = handleQueryFlags();

@@ -140,6 +140,8 @@
 
         <!-- Rückblick: auch von der Startseite aus erreichbar (zusätzlich zu Verlauf → Rückblick) -->
         <section class="wr-entry" id="wr-entry" hidden></section>
+        <!-- Konzert-Tipps -->
+        <section class="card concerts" id="concerts-card" hidden></section>
         <!-- Heute vor einem Jahr -->
         <section class="card otd" id="otd-card" hidden></section>
 
@@ -391,6 +393,18 @@
         <div class="settings-row">
           <div><h3 class="settings-label" data-i18n="settings.language"></h3></div>
           <div class="lang-picker" id="lang-picker" role="radiogroup" data-i18n-attr="aria-label:settings.language"></div>
+        </div>
+      </section>
+
+      <section class="card" id="concert-settings" hidden>
+        <header class="card-head"><div><h2>🎤 <span data-i18n="ct.settingsTitle"></span></h2><p class="muted small" data-i18n="ct.settingsSub"></p></div></header>
+        <div class="ct-form">
+          <label class="season-date"><span class="muted small" data-i18n="ct.city"></span><input type="text" id="ct-city" maxlength="80" autocomplete="address-level2" /></label>
+          <label class="season-date"><span class="muted small" data-i18n="ct.radius"></span>
+            <select id="ct-radius"><option value="25">25 km</option><option value="50">50 km</option><option value="100" selected>100 km</option><option value="200">200 km</option><option value="500">500 km</option></select></label>
+          <button type="button" class="btn btn-ghost btn-xs" id="ct-geo" data-i18n="ct.useLocation"></button>
+          <button type="button" class="btn btn-primary btn-xs" id="ct-save" data-i18n="btn.save"></button>
+          <p class="muted small" id="ct-status"></p>
         </div>
       </section>
 
