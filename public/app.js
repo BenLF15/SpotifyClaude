@@ -800,7 +800,7 @@
     return s;
   };
   const navKey = (s) => (s ? [s.panel, s.tab || '', s.view || '', s.studio || ''].join('|') : '');
-  const overlayOpen = (o) => (o === 'lift' ? Boolean($('.store-lift')) : o === 'turntable' ? Boolean($('#turntable.on')) : Boolean(document.getElementById(o)?.open));
+  const overlayOpen = (o) => (o === 'lift' ? Boolean($('.store-lift')) : o === 'turntable' ? Boolean($('#turntable.on')) : o === 'gsearch' ? Boolean($('#gsearch.on')) : Boolean(document.getElementById(o)?.open));
 
   // nach jeder Änderung aufrufen: legt bei neuem Stand einen Verlaufseintrag an
   function navSync() {
@@ -872,6 +872,7 @@
       if (dlg) { dlg._navBack = true; dlg.close(); return; }
       if ($('.store-lift')) { storePut(true); return; }
       if ($('#turntable.on')) { closeTurntable(true); return; }
+      if ($('#gsearch.on')) { closeGlobalSearch(true); return; }
       // 2) vorherigen Stand wiederherstellen (unterster Eintrag = Startseite)
       navRestore(e.state?.s || { panel: 'overview' });
     });
@@ -4171,6 +4172,79 @@
     });
   }
 
+  // ================================================================ Suche überall
+  // Ein Suchfeld über der ganzen App: Songs & Künstler (Hörverlauf), Sammlung, Freunde, Playlisten.
+  const gs = { q: '', t: 0, seq: 0, res: null };
+  function openGlobalSearch() {
+    let el = $('#gsearch');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'gsearch'; el.className = 'gsearch'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+      el.innerHTML = `<div class="gs-box"><div class="gs-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="gs-input" type="search" autocomplete="off" spellcheck="false" maxlength="80" placeholder="${esc(t('gs.placeholder'))}" aria-label="${esc(t('gs.placeholder'))}" />
+          <button type="button" class="gs-x" data-gsearch-close aria-label="${esc(t('tour.close'))}">✕</button></div>
+        <div class="gs-results" id="gs-results"><p class="gs-hint">${esc(t('gs.hint'))}</p></div></div>`;
+      document.body.appendChild(el);
+      el.addEventListener('click', (e) => { if (e.target === el) closeGlobalSearch(); });
+      $('#gs-input', el).addEventListener('input', (e) => { gs.q = e.target.value; clearTimeout(gs.t); gs.t = setTimeout(runGlobalSearch, 220); });
+    }
+    requestAnimationFrame(() => el.classList.add('on'));
+    setTimeout(() => $('#gs-input')?.focus(), 60);
+    if (!pls.list && !pls.error && !pls.loading && state.spotify) api('/api/playlists').then((r) => { pls.list = r.playlists; }).catch((err) => { pls.error = err; });
+    if (!rec.data && state.spotify) loadRecords?.({ silent: true });
+    navOverlayOpened('gsearch');
+  }
+  function closeGlobalSearch(viaBack = false) {
+    const el = $('#gsearch');
+    if (!el || !el.classList.contains('on')) return;
+    el.classList.remove('on');
+    $('#gs-input')?.blur();
+    navOverlayClosed('gsearch', viaBack === true);
+  }
+  async function runGlobalSearch() {
+    const q = gs.q.trim();
+    const box = $('#gs-results');
+    if (!box) return;
+    if (q.length < 2) { box.innerHTML = `<p class="gs-hint">${esc(t('gs.hint'))}</p>`; return; }
+    const seq = ++gs.seq;
+    const low = q.toLowerCase();
+    const has = (...xs) => xs.some((x) => String(x || '').toLowerCase().includes(low));
+    const coll = (rec.data?.collection || []).filter((r) => has(r.album, r.artist)).slice(0, 6);
+    const friends = (fr.data?.friends || []).filter((f) => has(f.username, f.display_name)).slice(0, 5);
+    const plays = (pls.list || []).filter((p) => has(p.name, p.description, p.owner)).slice(0, 5);
+    let srv = { tracks: [], artists: [] };
+    try { srv = await api(`/api/search?q=${encodeURIComponent(q)}`); } catch { /* offline o. Ä. */ }
+    if (seq !== gs.seq) return;
+    const sec = (title, items) => (items.length ? `<section class="gs-sec"><h3>${esc(title)}</h3>${items.join('')}</section>` : '');
+    const row = (attrs, img, name, sub) => `<button type="button" class="gs-row" ${attrs}>${img}<span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`;
+    const html = [
+      sec(t('gs.songs'), (srv.tracks || []).slice(0, 6).map((x) => row(`data-gs-track="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.name), x.name, `${x.artists} · ${fmt(x.plays)}×`))),
+      sec(t('gs.artists'), (srv.artists || []).slice(0, 5).map((x) => row(`data-gs-artist="${esc(x.name)}"`, imgOrPlaceholder(x.image, x.name), x.name, t('n.minutes', { n: fmt(x.minutes || 0) })))),
+      sec(t('gs.collection'), coll.map((x) => row(`data-gs-record="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.album), x.album, `${x.artist} · ${t(`rec.r.${x.rarity}`)}`))),
+      sec(t('gs.friends'), friends.map((x) => row(`data-gs-friend="${x.id}"`, avatarOf(x.avatar_url, x.username), x.username, t('gs.friend')))),
+      sec(t('gs.playlists'), plays.map((x) => row(`data-gs-playlist="${esc(x.id)}"`, imgOrPlaceholder(x.image, x.name), x.name, t('pl.songs', { n: fmt(x.tracks) })))),
+    ].join('');
+    box.innerHTML = html || `<p class="gs-hint">${esc(t('pl.noMatch'))}</p>`;
+  }
+  function bindGlobalSearch() {
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-gsearch-open]')) { openGlobalSearch(); return; }
+      if (e.target.closest('[data-gsearch-close]')) { closeGlobalSearch(); return; }
+      const tr = e.target.closest('[data-gs-track]'); if (tr) { closeGlobalSearch(); setTimeout(() => openDetail('track', tr.dataset.gsTrack), 300); return; }
+      const ar = e.target.closest('[data-gs-artist]'); if (ar) { closeGlobalSearch(); setTimeout(() => openDetail('artist', ar.dataset.gsArtist), 300); return; }
+      const rc = e.target.closest('[data-gs-record]');
+      if (rc) { const r = rec.data?.collection.find((x) => x.id === rc.dataset.gsRecord); closeGlobalSearch(); if (r) setTimeout(() => openRecord(r, { owned: true }), 300); return; }
+      const fd = e.target.closest('[data-gs-friend]');
+      if (fd) { closeGlobalSearch(); fr.compareId = Number(fd.dataset.gsFriend); fr.compare = null; setTimeout(() => goGroup('friends'), 300); return; }
+      const pl = e.target.closest('[data-gs-playlist]');
+      if (pl) { closeGlobalSearch(); setTimeout(() => { goGroup('stats'); showPanel('playlists'); openPlaylist(pl.dataset.gsPlaylist); }, 300); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && !e.target.closest?.('input, textarea, select, [contenteditable]') && !document.querySelector('dialog[open]')) { e.preventDefault(); openGlobalSearch(); }
+      if (e.key === 'Escape' && $('#gsearch.on')) closeGlobalSearch();
+    });
+  }
+
   // ================================================================ Heute vor einem Jahr
   const otd = { data: null, year: null, loading: false };
   async function loadOnThisDay() {
@@ -5979,6 +6053,7 @@
     renderLangPicker();
     bindPullToRefresh();
     bindPlaylists();
+    bindGlobalSearch();
     bindOffscreenPause();
     bindAutoHideTopbar();
     const justConnected = handleQueryFlags();
