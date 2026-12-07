@@ -2109,7 +2109,7 @@
   const GROUPS = {
     start: ['overview'],
     stats: ['top', 'genres', 'times', 'trends'],
-    history: ['history', 'wrapped'],
+    history: ['wrapped', 'history'], // Bereich heißt „Rückblick“: erst Rückblick, dann Verlauf
     collection: ['records'],
     friends: ['friends'],
   };

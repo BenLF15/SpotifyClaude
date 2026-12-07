@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07c',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '⏪', go: 'wrapped',
+        t: ['Bereich „Rückblick“', '“Wrapped” section', 'Section « Rétrospective »', 'Sección «Resumen»', 'Sezione «Riepilogo»', 'Delen ”Årskrönika”', 'Sektionen ”Årets musik”'],
+        d: ['Aus „Verlauf“ wird „Rückblick“: zuerst dein Jahresrückblick, daneben der Verlauf.', '“History” is now “Wrapped”: your year in music first, history next to it.', '« Historique » devient « Rétrospective » : d’abord ton année, puis l’historique.', '«Historial» pasa a ser «Resumen»: primero tu año, luego el historial.', '«Cronologia» diventa «Riepilogo»: prima il tuo anno, poi la cronologia.', '”Historik” blir ”Årskrönika”: först ditt år, sedan historiken.', '”Historik” bliver til ”Årets musik”: først dit år, derefter historikken.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07b',
     date: '2026-12-07',
     items: [
