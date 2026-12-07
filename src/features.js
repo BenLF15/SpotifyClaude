@@ -755,13 +755,14 @@ export async function compare(account, friendId, days) {
 
 export const PLAYLIST_SCOPES = ['playlist-modify-private'];
 export const NOW_PLAYING_SCOPES = ['user-read-currently-playing'];
+export const PLAYLIST_READ_SCOPES = ['playlist-read-private'];
 
 async function userScope(userId) {
   const { rows } = await query('SELECT scope FROM users WHERE id = $1', [userId]);
   return rows[0]?.scope || '';
 }
 
-export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES]);
+export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES, ...PLAYLIST_READ_SCOPES]);
 
 // Spotify hat im Feb. 2026 Pfade umbenannt – neue Pfade zuerst, alte als Rückfall.
 async function postWithFallback(userId, paths, body) {
@@ -962,4 +963,60 @@ export async function onThisDay(userId) {
     e.tracks.push({ id: r.id, name: r.name, artists: r.artists, image: r.image, plays: Number(r.n) });
   }
   return { day: today, years };
+}
+
+// ================================================================ Eigene Spotify-Playlisten durchsuchen
+const plCache = new Map(); // userId → { at, list }
+const bigImage = (imgs) => (Array.isArray(imgs) && imgs.length ? (imgs.find((i) => (i.width || 0) >= 200 && (i.width || 0) <= 700) || imgs[0]).url : null);
+
+/** Alle Playlisten aus der Bibliothek (eigene, gefolgte, gemeinsame) – max. 500, 5 Minuten zwischengespeichert. */
+export async function myPlaylists(account, { fresh = false } = {}) {
+  const uid = account.spotify_user_id;
+  if (missingScopes(await userScope(uid), PLAYLIST_READ_SCOPES).length) throw new UserError('Für Playlisten muss Spotify neu verbunden werden.', 409, 'needsReauth');
+  const hit = plCache.get(uid);
+  if (!fresh && hit && Date.now() - hit.at < 5 * 60e3) return hit.list;
+  const list = [];
+  let next = '/me/playlists?limit=50';
+  while (next && list.length < 500) {
+    const page = await spotifyGet(uid, next);
+    for (const p of page.items || []) {
+      if (!p) continue;
+      list.push({
+        id: p.id, name: p.name || '', description: p.description || '', image: bigImage(p.images),
+        owner: p.owner?.display_name || p.owner?.id || '', own: p.owner?.id === uid, collaborative: Boolean(p.collaborative),
+        public: Boolean(p.public), tracks: p.tracks?.total ?? p.items?.total ?? 0, order: list.length,
+        url: p.external_urls?.spotify || `https://open.spotify.com/playlist/${p.id}`,
+      });
+    }
+    next = page.next || null;
+  }
+  plCache.set(uid, { at: Date.now(), list });
+  return list;
+}
+
+/** Songs einer Playlist (max. 1000) mit Hinzufügedatum und Erscheinungsdatum. */
+export async function playlistTracks(account, playlistId) {
+  const uid = account.spotify_user_id;
+  if (!/^[0-9A-Za-z]{10,40}$/.test(String(playlistId))) throw new UserError('Unbekannte Playlist.', 400, 'badRequest');
+  if (missingScopes(await userScope(uid), PLAYLIST_READ_SCOPES).length) throw new UserError('Für Playlisten muss Spotify neu verbunden werden.', 409, 'needsReauth');
+  const out = [];
+  // Spotify hat im Feb. 2026 /tracks in /items umbenannt – beide Pfade probieren
+  let next = null;
+  for (const p of [`/playlists/${playlistId}/items?limit=100`, `/playlists/${playlistId}/tracks?limit=100`]) {
+    try { const page = await spotifyGet(uid, p); next = page; break; } catch (err) { if (![404, 405].includes(err.status)) throw err; }
+  }
+  let page = next;
+  while (page && out.length < 1000) {
+    for (const it of page.items || []) {
+      const tr = it.track || it.item;
+      if (!tr || !tr.id) continue;
+      out.push({
+        id: tr.id, name: tr.name || '', artists: (tr.artists || []).map((a) => a.name).join(', '),
+        album: tr.album?.name || '', image: bigImage(tr.album?.images), release: tr.album?.release_date || null,
+        added: it.added_at || null, duration: tr.duration_ms || 0, order: out.length,
+      });
+    }
+    page = page.next ? await spotifyGet(uid, page.next) : null;
+  }
+  return out;
 }

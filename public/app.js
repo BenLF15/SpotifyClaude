@@ -37,7 +37,7 @@
   // alte, früher gespeicherte Auswahlen aufräumen
   ['range', 'timelineMode', 'rankKind', 'rankRange'].forEach((k) => { try { localStorage.removeItem(k); } catch { /* egal */ } });
   const UI_DEFAULTS = { range: 'today', timelineMode: 'daily', trendMode: 'minutes', rankKind: 'artists', rankRange: 'short_term' };
-  const PANELS = ['overview', 'top', 'times', 'genres', 'trends', 'history', 'wrapped', 'friends', 'records', 'admin', 'profile'];
+  const PANELS = ['overview', 'top', 'times', 'genres', 'trends', 'playlists', 'history', 'wrapped', 'friends', 'records', 'admin', 'profile'];
   const RANGE_PANELS = new Set(['overview', 'top', 'times', 'genres']);
 
   const state = {
@@ -984,6 +984,7 @@
       decoratePanel(panel);
       return;
     }
+    if (panel === 'playlists') { if (pls.list) renderPlaylists(); else loadPlaylists(); return; }
     if (panel === 'admin') { renderThemeSettings(); renderEventButtons(); return loadAdmin(); }
     if (panel === 'profile') { if (state.status) renderProfile(state.status); decoratePanel(panel); return; }
     if (panel === 'history') { if (history.days.length) renderHistory(); else loadHistory(true); return; }
@@ -2109,12 +2110,12 @@
   // ================================================================ Navigation: 5 Hauptbereiche mit Unter-Reitern
   const GROUPS = {
     start: ['overview'],
-    stats: ['top', 'genres', 'times', 'trends'],
+    stats: ['top', 'genres', 'times', 'trends', 'playlists'],
     history: ['wrapped', 'history'], // Bereich heißt „Rückblick“: erst Rückblick, dann Verlauf
     collection: ['records'],
     friends: ['friends'],
   };
-  const SUB_LABEL = { top: 'nav.top', genres: 'nav.genres', times: 'nav.times', trends: 'nav.trends', history: 'nav.history', wrapped: 'nav.wrapped' };
+  const SUB_LABEL = { top: 'nav.top', genres: 'nav.genres', times: 'nav.times', trends: 'nav.trends', playlists: 'nav.playlists', history: 'nav.history', wrapped: 'nav.wrapped' };
   const groupOf = (panel) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(panel)) || null;
   const PANEL_ORDER = Object.values(GROUPS).flat().concat(['profile', 'admin']);
 
@@ -4075,6 +4076,101 @@
     el.hidden = false;
   }
 
+  // ================================================================ Eigene Spotify-Playlisten
+  const pls = { list: null, error: null, q: '', sort: 'order', filter: 'all', open: null, tracks: null, tq: '', tsort: 'order', loading: false };
+  const PL_SORTS = { order: 'pl.sort.order', az: 'pl.sort.az', za: 'pl.sort.za', most: 'pl.sort.most', least: 'pl.sort.least' };
+  const TR_SORTS = { order: 'pl.sort.order', title: 'pl.sort.title', artist: 'pl.sort.artist', addedNew: 'pl.sort.addedNew', addedOld: 'pl.sort.addedOld', relNew: 'pl.sort.relNew', relOld: 'pl.sort.relOld', long: 'pl.sort.long' };
+  const coll = new Intl.Collator(LOCALE, { sensitivity: 'base', numeric: true });
+  async function loadPlaylists(fresh = false) {
+    if (pls.loading) return;
+    pls.loading = true; pls.error = null;
+    if (!pls.list) $('#playlists').innerHTML = skCard(`<ul class="rank-bars">${skRows(6)}</ul>`);
+    try { pls.list = (await api(`/api/playlists${fresh ? '?fresh=1' : ''}`)).playlists; } catch (err) { pls.error = err; pls.list = null; }
+    pls.loading = false;
+    renderPlaylists();
+  }
+  async function openPlaylist(id) {
+    pls.open = id; pls.tracks = null; pls.tq = ''; pls.tsort = 'order';
+    renderPlaylists();
+    try { pls.tracks = (await api(`/api/playlists/${encodeURIComponent(id)}/tracks`)).tracks; } catch (err) { pls.tracks = []; toast(t('toast.loadFailed', { e: errMsg(err) }), true); }
+    if (pls.open === id) renderPlaylists();
+  }
+  function plSortSelect(id, map, val) {
+    return `<label class="pl-sort"><span>${esc(t('pl.sortBy'))}</span><select id="${id}">${Object.entries(map).map(([k, l]) => `<option value="${k}"${k === val ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select></label>`;
+  }
+  function renderPlaylists() {
+    const el = $('#playlists');
+    if (!el) return;
+    if (pls.error) {
+      const reauth = pls.error.code === 'needsReauth' || pls.error.status === 409;
+      el.innerHTML = `<section class="card"><h2>🎧 ${esc(t('pl.title'))}</h2><p class="muted">${esc(reauth ? t('pl.reauth') : t('toast.loadFailed', { e: errMsg(pls.error) }))}</p>
+        ${reauth ? `<a class="btn btn-primary" href="/auth/login">${esc(t('btn.reconnect'))}</a>` : `<button type="button" class="btn btn-ghost" data-pl-reload>↻ ${esc(t('recplay.retry'))}</button>`}</section>`;
+      return;
+    }
+    if (!pls.list) return;
+    if (pls.open) {
+      const p = pls.list.find((x) => x.id === pls.open) || { name: '', tracks: 0 };
+      let list = pls.tracks || [];
+      const q = pls.tq.trim().toLowerCase();
+      if (q) list = list.filter((x) => `${x.name} ${x.artists} ${x.album}`.toLowerCase().includes(q));
+      const by = { title: (a, b) => coll.compare(a.name, b.name), artist: (a, b) => coll.compare(a.artists, b.artists) || coll.compare(a.name, b.name),
+        addedNew: (a, b) => String(b.added).localeCompare(String(a.added)), addedOld: (a, b) => String(a.added).localeCompare(String(b.added)),
+        relNew: (a, b) => String(b.release || '').localeCompare(String(a.release || '')), relOld: (a, b) => String(a.release || '9999').localeCompare(String(b.release || '9999')),
+        long: (a, b) => b.duration - a.duration, order: (a, b) => a.order - b.order }[pls.tsort];
+      list = [...list].sort(by);
+      const relFmt = (r) => (r ? (r.length >= 10 ? dateFmtYear.format(parseDay(r.slice(0, 10))) : r.slice(0, 4)) : '–');
+      el.innerHTML = `<section class="card pl-detail">
+        <button type="button" class="btn btn-ghost btn-sm" data-pl-back>← ${esc(t('pl.back'))}</button>
+        <header class="pl-head">${imgOrPlaceholder(p.image, p.name)}<div><h2>${esc(p.name)}</h2><p class="muted small">${esc(p.owner)} · ${esc(t('pl.songs', { n: fmt(p.tracks) }))}</p>
+          <a class="btn btn-ghost btn-xs" href="${esc(p.url || '#')}" target="_blank" rel="noopener">${LINK_ICON}<span>${esc(t('pl.openSpotify'))}</span></a></div></header>
+        <div class="pl-tools"><input type="search" id="pl-tq" placeholder="${esc(t('pl.searchSongs'))}" value="${esc(pls.tq)}" autocomplete="off" />${plSortSelect('pl-tsort', TR_SORTS, pls.tsort)}</div>
+        ${pls.tracks == null ? `<ul class="rank-bars">${skRows(8)}</ul>` : list.length ? `<p class="muted small">${esc(t('pl.count', { n: fmt(list.length) }))}</p><ol class="pl-tracks">${list.map((x) => `<li>
+          ${imgOrPlaceholder(x.image, x.name)}<p><b>${esc(x.name)}</b><small>${esc(x.artists)} · ${esc(x.album)}</small></p>
+          <span class="pl-meta"><em title="${esc(t('pl.released'))}">${esc(relFmt(x.release))}</em><small title="${esc(t('pl.added'))}">+ ${x.added ? esc(dateFmtYear.format(new Date(x.added))) : '–'}</small></span>
+          <button type="button" class="otd-play" data-otd-play="${esc(x.id)}" aria-label="${esc(t('otd.play'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></li>`).join('')}</ol>`
+          : `<p class="muted">${esc(t('pl.noMatch'))}</p>`}
+      </section>`;
+      return;
+    }
+    let list = pls.list;
+    if (pls.filter === 'own') list = list.filter((x) => x.own);
+    else if (pls.filter === 'followed') list = list.filter((x) => !x.own);
+    else if (pls.filter === 'collab') list = list.filter((x) => x.collaborative);
+    const q = pls.q.trim().toLowerCase();
+    if (q) list = list.filter((x) => `${x.name} ${x.description} ${x.owner}`.toLowerCase().includes(q));
+    const by = { order: (a, b) => a.order - b.order, az: (a, b) => coll.compare(a.name, b.name), za: (a, b) => coll.compare(b.name, a.name), most: (a, b) => b.tracks - a.tracks, least: (a, b) => a.tracks - b.tracks }[pls.sort];
+    list = [...list].sort(by);
+    el.innerHTML = `<section class="card">
+      <header class="card-head"><div><h2>🎧 ${esc(t('pl.title'))}</h2><p class="muted small">${esc(t('pl.sub', { n: fmt(pls.list.length) }))}</p></div>
+        <button type="button" class="btn btn-ghost btn-xs" data-pl-reload aria-label="${esc(t('pl.reload'))}">↻</button></header>
+      <div class="pl-tools"><input type="search" id="pl-q" placeholder="${esc(t('pl.search'))}" value="${esc(pls.q)}" autocomplete="off" />${plSortSelect('pl-sort', PL_SORTS, pls.sort)}</div>
+      <div class="chips pl-filter">${['all', 'own', 'followed', 'collab'].map((f) => `<button type="button" class="chip-btn" data-pl-filter="${f}" aria-pressed="${pls.filter === f}">${esc(t(`pl.f.${f}`))}</button>`).join('')}</div>
+      ${list.length ? `<div class="pl-grid">${list.map((x, i) => `<button type="button" class="pl-card" data-pl-open="${esc(x.id)}" style="--i:${Math.min(i, 20)}">
+        ${imgOrPlaceholder(x.image, x.name)}<b>${esc(x.name)}</b><small>${esc(x.own ? t('pl.mine') : x.owner)} · ${esc(t('pl.songs', { n: fmt(x.tracks) }))}</small></button>`).join('')}</div>`
+        : `<p class="muted">${esc(t('pl.noMatch'))}</p>`}
+    </section>`;
+  }
+  function bindPlaylists() {
+    document.addEventListener('click', (e) => {
+      const o = e.target.closest('[data-pl-open]'); if (o) { openPlaylist(o.dataset.plOpen); window.scrollTo({ top: 0 }); return; }
+      if (e.target.closest('[data-pl-back]')) { pls.open = null; renderPlaylists(); return; }
+      if (e.target.closest('[data-pl-reload]')) { loadPlaylists(true); return; }
+      const f = e.target.closest('[data-pl-filter]'); if (f) { pls.filter = f.dataset.plFilter; renderPlaylists(); }
+    });
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'pl-q' || e.target.id === 'pl-tq') {
+        const id = e.target.id; const pos = e.target.selectionStart;
+        if (id === 'pl-q') pls.q = e.target.value; else pls.tq = e.target.value;
+        renderPlaylists();
+        const inp = $(`#${id}`); if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch { /* egal */ } }
+      }
+    });
+    document.addEventListener('change', (e) => {
+      if (e.target.id === 'pl-sort') { pls.sort = e.target.value; renderPlaylists(); }
+      if (e.target.id === 'pl-tsort') { pls.tsort = e.target.value; renderPlaylists(); }
+    });
+  }
+
   // ================================================================ Heute vor einem Jahr
   const otd = { data: null, year: null, loading: false };
   async function loadOnThisDay() {
@@ -5882,6 +5978,7 @@
     renderThemeSettings();
     renderLangPicker();
     bindPullToRefresh();
+    bindPlaylists();
     bindOffscreenPause();
     bindAutoHideTopbar();
     const justConnected = handleQueryFlags();

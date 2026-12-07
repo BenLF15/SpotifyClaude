@@ -37,7 +37,7 @@ export const config = {
     ),
     scopes: [
       'user-read-recently-played', 'user-top-read', 'user-read-private', 'user-read-email',
-      'user-read-currently-playing', 'playlist-modify-private',
+      'user-read-currently-playing', 'playlist-modify-private', 'playlist-read-private', 'playlist-read-collaborative',
     ],
   },
   // Neue Registrierungen erlauben (true/false)

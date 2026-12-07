@@ -3935,3 +3935,28 @@ html, body { overscroll-behavior-y: contain; }
 .tt-toggle { margin-top: 6px; }
 @media (orientation: landscape) and (max-height: 600px) { .turntable { flex-direction: row; } .tt-deck { width: min(60vh, 380px); } }
 @media (prefers-reduced-motion: reduce) { .turntable.playing .tt-disc { animation: none; } .tt-arm, .tt-disc, .tt-deck { transition: none; } }
+
+/* ================================================================== Spotify-Playlisten */
+.pl-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 4px 0 10px; }
+.pl-tools input[type=search] { flex: 1 1 220px; min-width: 0; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.pl-sort { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-2); }
+.pl-sort select { padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.pl-filter { margin-bottom: 12px; }
+.pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.pl-card { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 16px; border: 0; background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform 0.2s var(--ease), background 0.2s; animation: st-in 0.4s var(--ease) both; animation-delay: calc(var(--i) * 25ms); }
+.pl-card:hover { transform: translateY(-3px); background: var(--surface-3); }
+.pl-card img, .pl-card .placeholder { width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; }
+.pl-card b { margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-card small { color: var(--text-3); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-head { display: flex; gap: 14px; align-items: center; margin: 10px 0 12px; }
+.pl-head img, .pl-head .placeholder { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; flex: none; }
+.pl-head h2 { margin: 0 0 4px; }
+.pl-tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pl-tracks li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.pl-tracks img, .pl-tracks .placeholder { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; flex: none; }
+.pl-tracks p { margin: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pl-tracks b, .pl-tracks p small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-tracks p small { color: var(--text-3); font-size: 0.76rem; }
+.pl-meta { display: flex; flex-direction: column; align-items: flex-end; font-size: 0.72rem; color: var(--text-3); flex: none; }
+.pl-meta em { font-style: normal; font-weight: 700; color: var(--text-2); }
+@media (max-width: 480px) { .pl-meta small { display: none; } }
