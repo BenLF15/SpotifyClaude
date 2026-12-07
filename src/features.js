@@ -877,6 +877,8 @@ export async function nowPlaying(userId, maxAge = 10_000) {
     const it = r?.item;
     if (it && r.currently_playing_type === 'track') {
       const { rows } = await query('SELECT count(*) AS n FROM plays WHERE user_id = $1 AND track_id = $2', [userId, it.id]);
+      // Genre des Hauptkünstlers (eigene Einordnung) – die Now Playing Stage wählt danach Szenen und Puls
+      const { rows: gr } = await query('SELECT main_genre, styles FROM artist_genres WHERE name_key = lower($1)', [it.artists?.[0]?.name || '']);
       data = {
         playing: true,
         is_playing: Boolean(r.is_playing),
@@ -889,6 +891,8 @@ export async function nowPlaying(userId, maxAge = 10_000) {
           album: it.album?.name || null,
           image: bestImage(it.album?.images),
           url: it.external_urls?.spotify || `https://open.spotify.com/track/${it.id}`,
+          genre: gr[0]?.main_genre || null,
+          styles: (gr[0]?.styles || []).slice(0, 6),
         },
         timesPlayed: rows[0].n,
       };

@@ -7,18 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
-    id: '2026-12-07l',
+    id: '2026-12-07m',
     date: '2026-12-07',
     items: [
       {
         icon: '🎆', go: 'overview',
         t: ['Now Playing Stage', 'Now Playing Stage', 'Now Playing Stage', 'Now Playing Stage', 'Now Playing Stage', 'Now Playing Stage', 'Now Playing Stage'],
-        d: ['Tippe auf „Läuft gerade“: Dein Song wird zur Vollbild-Bühne mit 22 Szenen, die im Takt pulsieren und dem Ablauf des Songs folgen.', 'Tap “Now playing”: your song becomes a full-screen stage with 22 scenes that pulse to the beat and follow the song.', 'Touche « En cours » : ton titre devient une scène plein écran avec 22 décors qui battent au rythme du morceau.', 'Toca «Sonando»: tu canción se convierte en un escenario a pantalla completa con 22 escenas al ritmo.', 'Tocca «In riproduzione»: il brano diventa un palco a schermo intero con 22 scene a tempo.', 'Tryck på ”Spelas nu”: låten blir en helskärmsscen med 22 scener som pulserar i takt.', 'Tryk på ”Spiller nu”: sangen bliver til en fuldskærmsscene med 22 scener, der pulserer i takt.'],
+        d: ['Tippe auf „Läuft gerade“: Dein Song wird zur Vollbild-Bühne mit 22 Szenen, die im Takt pulsieren.', 'Tap “Now playing”: your song becomes a full-screen stage with 22 scenes that pulse to the beat.', 'Touche « En cours » : ton titre devient une scène plein écran avec 22 décors qui battent au rythme du morceau.', 'Toca «Sonando»: tu canción se convierte en un escenario a pantalla completa con 22 escenas al ritmo.', 'Tocca «In riproduzione»: il brano diventa un palco a schermo intero con 22 scene a tempo.', 'Tryck på ”Spelas nu”: låten blir en helskärmsscen med 22 scener som pulserar i takt.', 'Tryk på ”Spiller nu”: sangen bliver til en fuldskærmsscene med 22 scener, der pulserer i takt.'],
       },
       {
         icon: '🎚️',
-        t: ['Szenen, Auto und Details', 'Scenes, Auto and details', 'Scènes, Auto et détails', 'Escenas, Auto y detalles', 'Scene, Auto e dettagli', 'Scener, Auto och detaljer', 'Scener, Auto og detaljer'],
-        d: ['Wähle Szenen selbst oder lass sie mit Strophe und Refrain wechseln; Details zeigen Stimmung und Zeitleiste. ⓘ öffnet deine Song-Statistik.', 'Pick scenes yourself or let them follow verse and chorus; details show mood and timeline. ⓘ opens your song stats.', 'Choisis les scènes ou laisse-les suivre couplets et refrains ; les détails montrent ambiance et frise. ⓘ ouvre tes stats.', 'Elige escenas o deja que sigan estrofa y estribillo; los detalles muestran ambiente y línea de tiempo. ⓘ abre tus estadísticas.', 'Scegli le scene o lasciale seguire strofa e ritornello; i dettagli mostrano atmosfera e timeline. ⓘ apre le tue statistiche.', 'Välj scener själv eller låt dem följa vers och refräng; detaljer visar stämning och tidslinje. ⓘ öppnar din statistik.', 'Vælg scener selv eller lad dem følge vers og omkvæd; detaljer viser stemning og tidslinje. ⓘ åbner din statistik.'],
+        t: ['Szenen passend zum Genre', 'Scenes that fit the genre', 'Des scènes selon le genre', 'Escenas según el género', 'Scene in base al genere', 'Scener efter genre', 'Scener efter genre'],
+        d: ['Die Bühne wählt Szenen und Puls nach dem Genre des Künstlers und färbt sich nach dem Albumcover. ⓘ öffnet deine Song-Statistik.', 'The stage picks scenes and pulse from the artist’s genre and takes its colours from the cover. ⓘ opens your song stats.', 'La scène choisit décors et pulsation selon le genre de l’artiste et prend les couleurs de la pochette. ⓘ ouvre tes stats.', 'El escenario elige escenas y pulso según el género del artista y toma los colores de la portada. ⓘ abre tus estadísticas.', 'Il palco sceglie scene e pulsazione dal genere dell’artista e prende i colori dalla copertina. ⓘ apre le tue statistiche.', 'Scenen väljer scener och puls efter artistens genre och tar färgerna från omslaget. ⓘ öppnar din statistik.', 'Scenen vælger scener og puls efter kunstnerens genre og tager farverne fra coveret. ⓘ åbner din statistik.'],
       },
     ],
   },

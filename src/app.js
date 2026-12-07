@@ -19,7 +19,6 @@ import { apiBlock } from './sync.js';
 import * as preview from './preview.js';
 import * as concerts from './concerts.js';
 import * as push from './push.js';
-import { streamStage } from './stage.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -711,9 +710,6 @@ api.get('/now-playing', wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   // fresh=1: die Now Playing Stage fragt alle paar Sekunden und braucht aktuelle Daten
   res.json(await features.nowPlaying(req.sid, req.query.fresh === '1' ? 1500 : 10_000));
-}));
-api.post('/stage/analyse', express.json({ limit: '4kb' }), wrap(async (req, res) => {
-  await streamStage(req.account, req.body, req, res);
 }));
 api.get('/playlists', wrap(async (req, res) => res.json({ items: await features.recentPlaylists(req.account.id) })));
 api.post(

@@ -1,15 +1,14 @@
 /* Now Playing Stage – Vollbild-Visualisierung für den Song, der gerade läuft.
    22 Canvas-Szenen im Takt, Farben aus Titel/Interpret (sofort), Albumcover und Claude (gestreamt),
-   Songstruktur mit Zeitleiste, Auto-Szenen und nahtloser Übergang zum nächsten Song.
+   Szene und Puls passend zum Genre des Künstlers, Auto-Szenen und nahtloser Übergang zum nächsten Song.
    Öffentliche Schnittstelle: window.SpotlfyStage.open({ initial, onInfo, onData, onClose }) */
 (() => {
   const I = window.SpotlfyI18n;
   const t = (k, v) => I.t(k, v);
   const IDS = ['aurora', 'pulse', 'synthwave', 'rain', 'nebula', 'tunnel', 'bars', 'warp', 'embers', 'ocean', 'kaleido',
     'lasers', 'sphere', 'lava', 'confetti', 'tiles', 'vinyl', 'mountains', 'snow', 'fireflies', 'spiral', 'scope'];
-  const SECS = ['intro', 'verse', 'prechorus', 'chorus', 'bridge', 'drop', 'solo', 'outro'];
   const sceneName = (id) => t(`stage.sc.${id}`);
-  const secName = (id) => (SECS.includes(id) ? t(`stage.sec.${id}`) : String(id || ''));
+  const genreName = (g) => (I.D[`genre.${g}`] ? t(`genre.${g}`) : g);
   const RMQ = matchMedia('(prefers-reduced-motion: reduce)');
   const TAU = Math.PI * 2;
   const rnd = Math.random;
@@ -47,14 +46,13 @@
         </div>
       </div>
       <section class="stage-info">
-        <div class="stage-row"><span class="stage-mood" data-s="mood"></span><span class="stage-sec" data-s="sec"></span></div>
+        <div class="stage-row"><span class="stage-mood" data-s="genre"></span></div>
         <div data-s="songbox">
           <h2 class="stage-title" data-s="title"></h2>
           <p class="stage-artist" data-s="artist"></p>
-          <p class="stage-line" data-s="line"></p>
         </div>
-        <div class="stage-tl" data-s="tl"></div>
-        <div class="stage-time"><span data-s="tnow">0:00</span><span data-s="nextsec"></span><span data-s="tdur">0:00</span></div>
+        <div class="stage-bar"><b data-s="bar"></b></div>
+        <div class="stage-time"><span data-s="tnow">0:00</span><span data-s="tdur">0:00</span></div>
       </section>
       <div class="stage-sheet" data-s="picker" role="dialog" aria-modal="true">
         <div class="stage-panel">
@@ -104,7 +102,7 @@
   const st = {
     scene: 'aurora', auto: true, cur: ['#1b0b3a', '#ff4fd8', '#3fd0ff', '#ffd36b'].map(hx), tgt: null,
     bpm: 96, eT: 0.55, e: 0.55, playing: false, progress: 0, duration: 210000, stamp: performance.now(),
-    key: '', sections: [], secIdx: -1, ai: false, details: store.get('stage-details', false),
+    key: '', pool: [], slot: -1, details: store.get('stage-details', false),
   };
   st.tgt = st.cur.map((a) => a.slice());
   let opts = {};
@@ -323,7 +321,7 @@
   function setAuto(v) {
     st.auto = v;
     $('auto').setAttribute('aria-pressed', String(v));
-    if (v) { st.secIdx = -1; updateTimeline(performance.now()); }
+    if (v) { st.slot = -1; updateUI(performance.now()); }
   }
   function step(d) { setAuto(false); setScene(IDS[(IDS.indexOf(st.scene) + d + IDS.length) % IDS.length]); }
   function renderGrid() {
@@ -373,55 +371,23 @@
     e.preventDefault();
   }
 
-  // ------------------------------------------------------------ Songstruktur
-  const TPL = [[0, 'intro', 0.3], [0.08, 'verse', 0.5], [0.27, 'chorus', 0.85], [0.4, 'verse', 0.55], [0.56, 'chorus', 0.9], [0.7, 'bridge', 0.6], [0.8, 'chorus', 1], [0.93, 'outro', 0.35]];
-  function defaultSections(dur, key, base) {
-    const h = hash(key || 'demo'); const pool = IDS.slice().sort((a, b) => hash(a + h) - hash(b + h)); const calm = pool.slice(0, 3); const hot = pool.slice(3, 6);
-    return TPL.map(([f, l, en], i) => ({ start: (f * dur) / 1000, label: l, energy: en, scene: i === 0 && base ? base : en > 0.7 ? hot[i % 3] : calm[i % 3] }));
-  }
-  function setSections(list, est = false) {
-    const d = st.duration / 1000 || 210;
-    let s = (Array.isArray(list) ? list : [])
-      .map((x) => (Array.isArray(x) ? { start: x[0], label: x[1], energy: x[2], scene: x[3] } : x))
-      .filter((x) => x && Number.isFinite(+x.start))
-      .map((x) => ({ start: Math.max(0, +x.start), label: String(x.label || '').toLowerCase().slice(0, 24), energy: Math.min(1, Math.max(0, +x.energy || 0.5)), scene: IDS.includes(x.scene) ? x.scene : null }))
-      .filter((x) => x.start < d)
-      .sort((a, b) => a.start - b.start);
-    if (s.length < 2) { s = defaultSections(st.duration, st.key, st.scene); est = true; }
-    s[0].start = 0;
-    s.forEach((x, i) => { if (!x.scene) x.scene = IDS[hash(st.key + i) % IDS.length]; });
-    st.sections = s; st.secIdx = -1; st.estimated = est;
-    const tl = $('tl'); tl.textContent = '';
-    s.forEach((x, i) => {
-      const end = i < s.length - 1 ? s[i + 1].start : d; const seg = document.createElement('div'); seg.className = 'stage-seg'; seg.style.flexGrow = Math.max(0.5, end - x.start);
-      seg.title = `${secName(x.label)} · ${sceneName(x.scene)}`;
-      const fill = document.createElement('b'); const lab = document.createElement('span'); lab.textContent = secName(x.label); seg.append(fill, lab); tl.append(seg);
-    });
-  }
+  // ------------------------------------------------------------ Fortschritt + Auto-Szenen
+  // Mit Auto wechselt die Bühne alle 40 s Songzeit zwischen Szenen, die zum Genre passen.
+  // Die Wahl hängt nur von der Songposition ab: Wer mitten im Song öffnet, landet direkt in der richtigen Szene.
+  const SLOT = 40;
   const progressMs = (now) => Math.min(st.duration, st.progress + (st.playing ? now - st.stamp : 0));
-  const secAt = (ms) => { const s = st.sections; let i = 0; while (i < s.length - 1 && ms / 1000 >= s[i + 1].start) i++; return i; };
-  // Springt ohne Zwischenszene in den Abschnitt, in dem der Song gerade steht
-  function jumpToCurrent(instant) {
-    const i = secAt(progressMs(performance.now()));
-    st.secIdx = i; st.eT = st.sections[i].energy;
-    if (st.auto) setScene(st.sections[i].scene, instant);
-    updateTimeline(performance.now());
+  function autoScene(now, instant = false) {
+    if (!st.auto || !st.pool.length) return;
+    const k = Math.floor(progressMs(now) / 1000 / SLOT);
+    if (k === st.slot) return;
+    st.slot = k;
+    setScene(st.pool[k % st.pool.length], instant);
   }
-  function updateTimeline(now) {
-    const s = st.sections; if (!s.length) return;
-    const p = progressMs(now); const sec = p / 1000; const i = secAt(p);
-    const segs = $('tl').children; const d = st.duration / 1000;
-    for (let k = 0; k < segs.length; k++) {
-      const a = s[k].start; const b = k < s.length - 1 ? s[k + 1].start : d;
-      segs[k].className = `stage-seg${k < i ? ' done' : k === i ? ' cur' : ''}`;
-      segs[k].firstChild.style.width = k === i ? `${Math.min(100, ((sec - a) / Math.max(0.001, b - a)) * 100)}%` : '';
-    }
-    if (i !== st.secIdx) { st.secIdx = i; st.eT = s[i].energy; if (st.auto) setScene(s[i].scene); }
-    $('sec').textContent = secName(s[i].label);
+  function updateUI(now) {
+    const p = progressMs(now);
+    $('bar').style.width = `${st.duration ? Math.min(100, (p / st.duration) * 100) : 0}%`;
     $('tnow').textContent = fmtT(p); $('tdur').textContent = fmtT(st.duration);
-    $('nextsec').textContent = i < s.length - 1
-      ? t('stage.after', { s: secName(s[i + 1].label), t: fmtT(s[i + 1].start * 1000 - p) })
-      : st.estimated ? t('stage.estimated') : t('stage.nextSong');
+    autoScene(now);
   }
 
   // ------------------------------------------------------------ Render-Schleife
@@ -443,25 +409,74 @@
     ctx.globalCompositeOperation = 'source-over';
     if (fade > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.min(1, fade); ctx.drawImage(snap, 0, 0); ctx.restore(); fade -= dt / 0.5; }
     drawn = true;
-    if (now - uiT > 250) { uiT = now; updateTimeline(now); }
+    if (now - uiT > 250) { uiT = now; updateUI(now); }
   }
 
-  // ------------------------------------------------------------ Sofort-Palette aus Titel + Interpret
+  // ------------------------------------------------------------ Szenen, Puls und Energie nach Genre
+  // [Szenen, Schläge pro Minute für das Pulsieren, Energie 0–1]
+  const GENRE = {
+    'Pop': [['confetti', 'bars', 'pulse'], 116, 0.7],
+    'Hip-Hop & Rap': [['bars', 'pulse', 'tiles'], 92, 0.75],
+    'Rock': [['embers', 'tunnel', 'lasers'], 128, 0.85],
+    'Electronic & Dance': [['lasers', 'tiles', 'warp', 'tunnel'], 124, 0.85],
+    'R&B & Soul': [['lava', 'vinyl', 'fireflies'], 90, 0.5],
+    'Indie & Alternative': [['mountains', 'nebula', 'aurora'], 108, 0.55],
+    'Jazz': [['vinyl', 'lava', 'fireflies'], 100, 0.45],
+    'Klassik': [['aurora', 'snow', 'spiral'], 70, 0.3],
+    'Country & Folk': [['mountains', 'fireflies', 'snow'], 96, 0.45],
+    'Metal': [['tunnel', 'embers', 'warp'], 150, 1],
+    'Latin': [['confetti', 'pulse', 'kaleido'], 104, 0.8],
+    'Reggae & Dancehall': [['ocean', 'lava', 'pulse'], 84, 0.6],
+    'Blues': [['vinyl', 'rain', 'embers'], 84, 0.45],
+    'Schlager & Volksmusik': [['confetti', 'bars', 'aurora'], 120, 0.7],
+    'Soundtrack': [['spiral', 'nebula', 'mountains'], 80, 0.45],
+  };
+  // Feinere Stile gehen vor dem Hauptgenre
+  const STYLE = [
+    [/drum (and|&) bass|dnb|jungle/i, ['warp', 'tunnel', 'scope'], 172, 0.95],
+    [/trance/i, ['warp', 'lasers', 'spiral'], 138, 0.9],
+    [/techno/i, ['tunnel', 'lasers', 'tiles'], 132, 0.9],
+    [/house|garage/i, ['tiles', 'pulse', 'lasers'], 124, 0.8],
+    [/dubstep|bass music|future bass/i, ['lasers', 'pulse', 'warp'], 140, 0.95],
+    [/ambient|downtempo|chill|lounge|new age/i, ['nebula', 'aurora', 'ocean'], 78, 0.3],
+    [/synthwave|synth-?pop|new wave|italo|80s/i, ['synthwave', 'scope', 'sphere'], 112, 0.7],
+    [/psychedel|shoegaze|dream pop/i, ['kaleido', 'spiral', 'nebula'], 100, 0.55],
+    [/idm|experimental|glitch/i, ['scope', 'sphere', 'kaleido'], 110, 0.6],
+    [/disco|funk/i, ['confetti', 'tiles', 'kaleido'], 118, 0.8],
+    [/punk|hardcore/i, ['tunnel', 'embers', 'warp'], 160, 1],
+    [/lo-?fi/i, ['rain', 'vinyl', 'nebula'], 80, 0.35],
+    [/trap|drill/i, ['bars', 'lasers', 'pulse'], 140, 0.8],
+    [/acoustic|singer-songwriter|singer\/songwriter/i, ['snow', 'fireflies', 'mountains'], 90, 0.35],
+    [/christmas|holiday/i, ['snow', 'fireflies', 'confetti'], 100, 0.5],
+  ];
+  // Schlüsselwörter im Titel bestimmen die erste Szene
   const KW = [
-    [/remix|edm|techno|rave|club|bass|drop|\bdj\b/i, 'lasers', 128, 0.9], [/love|heart|liebe|herz|kiss|amour|amor|kärlek|kærlighed/i, 'fireflies', 90, 0.45],
-    [/rain|regen|cry|tears|sad|alone|lonely|tr(ä|ae)nen|pluie|lluvia|pioggia/i, 'rain', 76, 0.35], [/night|nacht|moon|mond|midnight|dark|nuit|noche|notte|natt/i, 'ocean', 96, 0.5],
-    [/star|stern|space|galax|universe|cosmic|sky|himmel/i, 'spiral', 100, 0.6], [/fire|feuer|burn|hot|flame|feu|fuego|fuoco/i, 'embers', 120, 0.75],
-    [/party|dance|tanz|summer|sommer|celebrat|happy|fiesta|festa/i, 'confetti', 118, 0.85], [/snow|schnee|winter|christmas|weihnacht|cold|kalt|neige|nieve/i, 'snow', 80, 0.35],
-    [/mountain|berg|wild|home|road|river/i, 'mountains', 100, 0.55], [/dream|traum|sleep|cloud|wolke|lullaby|rêve|sueño|sogno/i, 'nebula', 72, 0.3],
-    [/80s|80er|retro|neon|drive|city|synth/i, 'synthwave', 110, 0.7], [/jazz|blues|soul|vinyl|record/i, 'vinyl', 92, 0.45], [/rock|metal|punk|riot|scream/i, 'tunnel', 140, 0.95],
+    [/remix|edm|techno|rave|club|bass|drop|\bdj\b/i, 'lasers'], [/love|heart|liebe|herz|kiss|amour|amor|kärlek|kærlighed/i, 'fireflies'],
+    [/rain|regen|cry|tears|sad|alone|lonely|tr(ä|ae)nen|pluie|lluvia|pioggia/i, 'rain'], [/night|nacht|moon|mond|midnight|dark|nuit|noche|notte|natt/i, 'ocean'],
+    [/star|stern|space|galax|universe|cosmic|sky|himmel/i, 'spiral'], [/fire|feuer|burn|hot|flame|feu|fuego|fuoco/i, 'embers'],
+    [/party|dance|tanz|summer|sommer|celebrat|happy|fiesta|festa/i, 'confetti'], [/snow|schnee|winter|christmas|weihnacht|cold|kalt|neige|nieve/i, 'snow'],
+    [/mountain|berg|wild|home|road|river/i, 'mountains'], [/dream|traum|sleep|cloud|wolke|lullaby|rêve|sueño|sogno/i, 'nebula'],
+    [/80s|80er|retro|neon|drive|city|synth/i, 'synthwave'], [/jazz|blues|soul|vinyl|record/i, 'vinyl'], [/rock|metal|punk|riot|scream/i, 'tunnel'],
   ];
   const hsl = (hh, s2, l) => { hh = ((hh % 360) + 360) % 360; s2 /= 100; l /= 100; const f = (n) => { const k2 = (n + hh / 30) % 12; const a = s2 * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k2 - 3, 9 - k2, 1)))); }; return [f(0), f(8), f(4)]; };
-  function quick(title, artist) {
-    const txt = `${title} ${artist}`; const h = hash(txt.toLowerCase()); const k = KW.find((r) => r[0].test(txt));
+  // Profil eines Songs: Farben (Hash, später Cover), Szenenfolge, Puls und Energie
+  function profile(tr) {
+    const h = hash(`${tr.name} ${tr.artists}`.toLowerCase());
     const hue = h % 360; const sh = [0, (h >> 9) % 2 ? 150 : 35, (h >> 11) % 2 ? 200 : -40, (h >> 13) % 2 ? 60 : -150]; const sat = 60 + ((h >> 4) % 30);
+    const styles = (tr.styles || []).join(' ');
+    const sty = STYLE.find((r) => r[0].test(styles));
+    const gen = GENRE[tr.genre];
+    let pool; let bpm; let energy;
+    if (sty) [, pool, bpm, energy] = sty;
+    else if (gen) [pool, bpm, energy] = gen;
+    else { pool = [IDS[h % IDS.length], IDS[(h >> 5) % IDS.length], IDS[(h >> 10) % IDS.length]]; bpm = 84 + (h % 60); energy = 0.4 + (h % 50) / 100; }
+    pool = [...pool];
+    const k = KW.find((r) => r[0].test(tr.name));
+    if (k) pool = [k[1], ...pool.filter((x) => x !== k[1])];
+    else { const r = h % pool.length; pool = [...pool.slice(r), ...pool.slice(0, r)]; }
     return {
       colors: [hsl(hue + sh[0], 50, 9), hsl(hue + sh[1], sat + 10, 58), hsl(hue + sh[2], sat, 55), hsl(hue + sh[3], 85, 70)],
-      scene: k ? k[1] : IDS[h % IDS.length], bpm: k ? k[2] : 84 + (h % 60), energy: k ? k[3] : 0.4 + (h % 50) / 100,
+      pool: [...new Set(pool)], bpm, energy,
     };
   }
   const setAccent = (c) => root.style.setProperty('--stage-a', `rgb(${c.map((v) => v | 0).join(',')})`);
@@ -504,93 +519,6 @@
     });
   }
 
-  // ------------------------------------------------------------ Speicher pro Song
-  const CACHE_KEY = 'stage-cache';
-  const cache = new Map(store.get(CACHE_KEY, []));
-  function remember(id, v) { cache.delete(id); cache.set(id, v); store.set(CACHE_KEY, [...cache].slice(-60)); }
-
-  function normalize(v) {
-    if (!v || typeof v !== 'object') return null;
-    const cols = (Array.isArray(v.colors) ? v.colors : []).filter((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
-    return {
-      colors: cols.length >= 4 ? cols.slice(0, 4) : null,
-      bpm: Math.min(190, Math.max(60, Math.round(+v.bpm) || 100)),
-      energy: Math.min(1, Math.max(0, +v.energy || 0.55)),
-      scene: IDS.includes(v.scene) ? v.scene : null,
-      mood: String(v.mood || '').slice(0, 30),
-      line: String(v.line || '').slice(0, 90),
-      sections: Array.isArray(v.sections) ? v.sections.slice(0, 12) : null,
-    };
-  }
-
-  // Ergebnis anwenden; der Song kann schon mitten im Refrain sein → direkt dorthin
-  function apply(v, instant) {
-    if (v.colors) setColors(v.colors.map(hx));
-    st.bpm = v.bpm; st.eT = v.energy;
-    if (v.mood) $('mood').textContent = v.mood;
-    $('line').textContent = v.line || '';
-    if (v.scene) st.scene0 = v.scene;
-    setSections(v.sections?.length ? v.sections.map((x) => (Array.isArray(x) && !IDS.includes(x[3]) && v.scene ? [x[0], x[1], x[2], v.scene] : x)) : null, !v.sections?.length);
-    jumpToCurrent(instant);
-  }
-
-  function applyQuick(tr, instant) {
-    const q = quick(tr.name, tr.artists);
-    setColors(q.colors); st.bpm = q.bpm; st.eT = q.energy;
-    $('mood').textContent = t('stage.nowPlaying'); $('line').textContent = '';
-    setSections(null, true);
-    st.sections.forEach((x, i) => { if (i % 2 === 0 || x.energy < 0.7) x.scene = q.scene; });
-    setSections(st.sections.map((x) => [x.start, x.label, x.energy, x.scene]), true);
-    jumpToCurrent(instant);
-  }
-
-  // ------------------------------------------------------------ Claude (gestreamt über den eigenen Server)
-  let aiOff = false; let ctrl = null;
-  async function analyse(tr, id) {
-    if (aiOff) { setStatusLive(); return; }
-    ctrl?.abort(); ctrl = new AbortController(); const my = ctrl;
-    setStatus(t('stage.tuning'), true);
-    const got = {};
-    const live = (text) => {
-      if (!got.c) { const m = text.match(/"colors"\s*:\s*\[([^\]]*)\]/); if (m) { const cols = m[1].match(/#[0-9a-f]{6}/gi) || []; if (cols.length >= 4) { got.c = 1; setColors(cols.slice(0, 4).map(hx)); } } }
-      if (!got.b) { const m = text.match(/"bpm"\s*:\s*(\d+)\s*[,}]/); if (m) { got.b = 1; st.bpm = Math.min(190, Math.max(60, +m[1])); } }
-      if (!got.e) { const m = text.match(/"energy"\s*:\s*([\d.]+)\s*[,}]/); if (m) { got.e = 1; st.eT = Math.min(1, Math.max(0, +m[1])); } }
-      if (!got.s) {
-        const m = text.match(/"sections"\s*:\s*(\[\s*\[[\s\S]*?\]\s*\])/);
-        if (m) { try { const list = JSON.parse(m[1]); got.s = 1; setSections(list); jumpToCurrent(false); } catch { /* noch unvollständig */ } }
-      }
-      if (!got.m) { const m = text.match(/"mood"\s*:\s*"([^"]{1,30})"/); if (m) { got.m = 1; $('mood').textContent = m[1]; } }
-    };
-    try {
-      const res = await fetch('/api/stage/analyse', {
-        method: 'POST', credentials: 'same-origin', signal: my.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: tr.name, artist: tr.artists, album: tr.album || '', duration_ms: st.duration, lang: I.lang }),
-      });
-      if (res.status === 204) { aiOff = true; setStatusLive(); return; }
-      if (!res.ok || !res.body) { setStatusLive(); return; }
-      const reader = res.body.getReader(); const dec = new TextDecoder(); let text = '';
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        if (st.key !== id) { my.abort(); return; }
-        text += dec.decode(value, { stream: true });
-        live(text);
-      }
-      if (st.key !== id) return;
-      const v = normalize(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)));
-      if (!v) throw new Error('json');
-      remember(id, v);
-      st.ai = true;
-      // Farben, Abschnitte usw. sind schon live gesetzt – den Rest (Satz, Szene) nachziehen
-      if (!got.c && v.colors) setColors(v.colors.map(hx));
-      $('line').textContent = v.line; if (v.mood) $('mood').textContent = v.mood;
-      if (!got.s) { setSections(v.sections, !v.sections?.length); jumpToCurrent(false); }
-      setStatusLive();
-    } catch (err) {
-      if (err?.name !== 'AbortError' && st.key === id) setStatusLive();
-    }
-  }
-
   // ------------------------------------------------------------ Spotify verfolgen
   let pollT = 0;
   function schedule(ms) { clearTimeout(pollT); if (isOpen) pollT = setTimeout(poll, ms); }
@@ -620,16 +548,14 @@
 
   function showSong(tr) {
     $('title').textContent = tr.name; $('artist').textContent = tr.artists;
+    $('genre').textContent = tr.genre ? genreName(tr.genre) : '';
     const box = $('songbox'); box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap');
   }
-  let liveText = '';
   function setStatus(txt, on) { $('status').textContent = txt; root.querySelector('.stage-dot').classList.toggle('on', Boolean(on)); }
   function setStatusLive() {
     if (!np?.playing) return;
-    if (!np.is_playing) { setStatus(`${t('stage.paused')} · ${np.track.name}`, false); return; }
-    liveText = `${np.track.name} – ${np.track.artists}`;
-    setStatus(liveText, true);
-    $('status').title = aiOff || !st.ai ? t('stage.quick') : t('stage.live');
+    if (!np.is_playing) setStatus(`${t('stage.paused')} · ${np.track.name}`, false);
+    else setStatus(`${np.track.name} – ${np.track.artists}`, true);
   }
 
   function onData(d, first = false) {
@@ -637,10 +563,7 @@
     const now = performance.now();
     if (!d?.playing) {
       st.playing = false;
-      if (!st.key) {
-        $('title').textContent = t('stage.nothing'); $('artist').textContent = t('stage.nothingSub'); $('line').textContent = '';
-        $('mood').textContent = 'Spotify';
-      }
+      if (!st.key) { $('title').textContent = t('stage.nothing'); $('artist').textContent = t('stage.nothingSub'); $('genre').textContent = ''; }
       setStatus(t('stage.nothing'), false);
       return;
     }
@@ -649,19 +572,16 @@
     if (d.duration_ms) st.duration = d.duration_ms;
     st.progress = d.progress_ms || 0; st.stamp = now;
     if (tr.id !== st.key) {
-      // Neuer (oder übersprungener) Song
-      ctrl?.abort();
-      st.key = tr.id; st.ai = false;
+      // Neuer (oder übersprungener) Song: sofort Farben, Puls und die Szene für die aktuelle Songposition
+      st.key = tr.id;
       showSong(tr);
-      const hit = cache.get(tr.id);
-      if (hit) { st.ai = true; apply(hit, first); setStatusLive(); }
-      else {
-        applyQuick(tr, first);
-        coverColors(tr.image).then((cols) => { if (cols && st.key === tr.id && !st.ai && !cache.has(tr.id)) setColors(cols); });
-        analyse(tr, tr.id);
-      }
-    } else if (!ctrl || ctrl.signal.aborted || st.ai || aiOff) setStatusLive();
-    if (!st.playing) setStatusLive();
+      const pr = profile(tr);
+      setColors(pr.colors); st.bpm = pr.bpm; st.eT = pr.energy; st.pool = pr.pool; st.slot = -1;
+      autoScene(now, first);
+      updateUI(now);
+      coverColors(tr.image).then((cols) => { if (cols && st.key === tr.id) setColors(cols); });
+    }
+    setStatusLive();
   }
 
   // ------------------------------------------------------------ Öffnen / Schließen
@@ -687,7 +607,7 @@
   function close() {
     if (!isOpen) return;
     isOpen = false;
-    clearTimeout(pollT); clearTimeout(idleT); ctrl?.abort(); ctrl = null;
+    clearTimeout(pollT); clearTimeout(idleT);
     cancelAnimationFrame(raf);
     closePicker();
     root.hidden = true; root.classList.remove('idle');
@@ -696,5 +616,6 @@
     opts.onClose?.();
   }
 
+  try { localStorage.removeItem('stage-cache'); } catch { /* egal */ }
   window.SpotlfyStage = { open, close, get isOpen() { return isOpen; } };
 })();
