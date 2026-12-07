@@ -19,6 +19,7 @@ import { apiBlock } from './sync.js';
 import * as preview from './preview.js';
 import * as concerts from './concerts.js';
 import * as push from './push.js';
+import { videoFor } from './videos.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -38,6 +39,8 @@ app.use((req, res, next) => {
       "script-src 'self'",
       "font-src 'self'",
       "connect-src 'self'",
+      // Musikvideos der Now Playing Stage (nur eingebettet, ohne Cookies)
+      "frame-src https://www.youtube-nocookie.com",
       "frame-ancestors 'none'",
       "base-uri 'none'",
       "form-action 'self' https://accounts.spotify.com",
@@ -680,6 +683,13 @@ api.get('/search/spotify', wrap(async (req, res) => {
 }));
 api.get('/track/:id', wrap(async (req, res) => res.json(await features.trackDetail(req.sid, String(req.params.id).slice(0, 64)))));
 api.get('/artist', wrap(async (req, res) => res.json(await features.artistDetail(req.sid, String(req.query.name || '').slice(0, 200)))));
+// Musikvideo zum laufenden Song (nur mit YOUTUBE_API_KEY)
+api.get('/stage/video', wrap(async (req, res) => {
+  const id = String(req.query.id || '');
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return res.status(400).json({ error: 'id' });
+  res.set('Cache-Control', 'no-store');
+  res.json(await videoFor(req.account, id, String(req.query.n || '').slice(0, 200), String(req.query.a || '').slice(0, 200)));
+}));
 api.get('/playlists', wrap(async (req, res) => res.json({ playlists: await features.myPlaylists(req.account, { fresh: req.query.fresh === '1' }) })));
 api.get('/playlists/:id/tracks', wrap(async (req, res) => res.json({ tracks: await features.playlistTracks(req.account, req.params.id) })));
 api.get('/push', wrap(async (req, res) => res.json({ publicKey: await push.publicKey(), prefs: await push.prefs(req.account.id) })));

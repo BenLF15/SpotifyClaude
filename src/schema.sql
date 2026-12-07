@@ -344,3 +344,10 @@ CREATE TABLE IF NOT EXISTS push_log (
   sent_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (account_id, key)
 );
+
+-- Musikvideos (YouTube) je Spotify-Song für die Now Playing Stage; video_id NULL = kein passendes Video
+CREATE TABLE IF NOT EXISTS video_cache (
+  track_id   text PRIMARY KEY,
+  video_id   text,
+  checked_at timestamptz NOT NULL DEFAULT now()
+);

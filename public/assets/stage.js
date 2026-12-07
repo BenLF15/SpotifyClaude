@@ -28,6 +28,7 @@
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Now Playing Stage');
     root.innerHTML = `
+      <div class="stage-video" data-s="video" aria-hidden="true"></div>
       <canvas class="stage-cv" aria-hidden="true"></canvas>
       <div class="stage-vig" aria-hidden="true"></div>
       <div class="stage-top stage-ui">
@@ -41,6 +42,7 @@
           <button type="button" data-s="scene"></button>
           <button type="button" data-s="next" class="stage-ic stage-arrow">›</button>
           <button type="button" data-s="auto" aria-pressed="true"></button>
+          <button type="button" data-s="vid" aria-pressed="false" hidden></button>
           <button type="button" data-s="details" aria-pressed="false"></button>
           <button type="button" data-s="fs" class="stage-pri"></button>
         </div>
@@ -55,6 +57,10 @@
         <div class="stage-bar"><b data-s="bar"></b></div>
         <div class="stage-time"><span data-s="tnow">0:00</span><span data-s="tdur">0:00</span></div>
       </section>
+      <div class="stage-vprompt stage-ui" data-s="vprompt" hidden>
+        <b data-s="vpH"></b><small data-s="vpN"></small>
+        <div class="stage-ctl"><button type="button" class="stage-pri" data-s="vyes"></button><button type="button" data-s="vno"></button></div>
+      </div>
       <div class="stage-sheet" data-s="picker" role="dialog" aria-modal="true">
         <div class="stage-panel">
           <h2 data-s="pickH"></h2><p data-s="pickP"></p>
@@ -74,6 +80,9 @@
     $('next').onclick = () => step(1);
     $('auto').onclick = () => setAuto(!st.auto);
     $('details').onclick = () => toggleDetails();
+    $('vid').onclick = () => setVideoPref(!videoPref());
+    $('vyes').onclick = () => setVideoPref(true);
+    $('vno').onclick = () => setVideoPref(false);
     $('fs').onclick = () => fullscreen();
     $('scene').onclick = () => openPicker();
     $('closePick').onclick = () => closePicker();
@@ -95,6 +104,9 @@
     $('fs').textContent = document.fullscreenElement ? t('stage.fsOff') : t('stage.fs'); $('fs').title = `${t('stage.fs')} (F)`;
     $('pickH').textContent = t('stage.pick'); $('pickP').textContent = t('stage.pickText');
     $('closePick').textContent = t('stage.close');
+    $('vid').textContent = t('stage.video'); $('vid').title = t('stage.videoTitle');
+    $('vpH').textContent = t('stage.videoAvail'); $('vpN').textContent = t('stage.videoNote');
+    $('vyes').textContent = t('stage.videoPlay'); $('vno').textContent = t('stage.videoNo');
     $('picker').setAttribute('aria-label', t('stage.pick'));
   }
 
@@ -368,6 +380,7 @@
     else if (k === 'ArrowLeft') step(-1);
     else if (k === 'a' || k === 'A') setAuto(!st.auto);
     else if (k === 'i' || k === 'I') toggleDetails();
+    else if ((k === 'v' || k === 'V') && vid.id) setVideoPref(!videoPref());
     else return;
     e.preventDefault();
   }
@@ -522,6 +535,70 @@
     });
   }
 
+  // ------------------------------------------------------------ Musikvideo (YouTube, nur mit Schlüssel auf dem Server)
+  // Läuft stumm hinter den Szenen und folgt der Songposition. Weil YouTube ein Google-Dienst ist,
+  // fragt die Stage beim ersten Video einmal nach; die Antwort gilt danach für alle Songs (änderbar mit „Video“).
+  const vid = { enabled: true, id: null, key: '', frame: null };
+  const videoPref = () => store.get('stage-video', null);
+  function setVideoPref(v) {
+    store.set('stage-video', v);
+    $('vprompt').hidden = true;
+    $('vid').setAttribute('aria-pressed', String(Boolean(v)));
+    if (v && vid.id) startVideo(); else stopVideo();
+    wake();
+  }
+  function ytCmd(func, args = []) {
+    try { vid.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com'); } catch { /* Rahmen weg */ }
+  }
+  function startVideo() {
+    stopVideo();
+    if (!vid.id) return;
+    const sec = Math.floor(progressMs(performance.now()) / 1000) + 1;
+    const p = new URLSearchParams({
+      autoplay: '1', mute: '1', controls: '0', playsinline: '1', rel: '0', iv_load_policy: '3', disablekb: '1', fs: '0',
+      modestbranding: '1', enablejsapi: '1', origin: location.origin, start: String(sec), loop: '1', playlist: vid.id,
+    });
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vid.id)}?${p}`;
+    f.allow = 'autoplay; encrypted-media';
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.tabIndex = -1; f.title = 'YouTube';
+    f.addEventListener('load', () => { setTimeout(() => { if (!st.playing) ytCmd('pauseVideo'); }, 800); });
+    $('video').append(f);
+    vid.frame = f;
+    root.classList.add('has-video');
+  }
+  function stopVideo() {
+    vid.frame?.remove(); vid.frame = null;
+    root?.classList.remove('has-video');
+  }
+  async function loadVideo(tr) {
+    stopVideo();
+    vid.id = null; vid.key = tr.id;
+    $('vid').hidden = true; $('vprompt').hidden = true;
+    if (!vid.enabled) return;
+    try {
+      const res = await fetch(`/api/stage/video?id=${encodeURIComponent(tr.id)}&n=${encodeURIComponent(tr.name)}&a=${encodeURIComponent(tr.artists.split(',')[0])}`, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!d.enabled) { vid.enabled = false; return; }
+      if (!d.videoId || vid.key !== tr.id || !isOpen) return;
+      vid.id = d.videoId;
+      $('vid').hidden = false;
+      const pref = videoPref();
+      $('vid').setAttribute('aria-pressed', String(Boolean(pref)));
+      if (pref === true) startVideo();
+      else if (pref === null) { $('vprompt').hidden = false; wake(); }
+    } catch { /* ohne Video weiter */ }
+  }
+  // Pause, Weiterspielen und Springen in Spotify ans Video weitergeben
+  function syncVideo(wasPlaying, expectedMs) {
+    if (!vid.frame) return;
+    if (st.playing && !wasPlaying) ytCmd('playVideo');
+    if (!st.playing && wasPlaying) ytCmd('pauseVideo');
+    if (Math.abs(st.progress - expectedMs) > 4000) ytCmd('seekTo', [st.progress / 1000, true]);
+  }
+
   // ------------------------------------------------------------ Spotify verfolgen
   let pollT = 0;
   function schedule(ms) { clearTimeout(pollT); if (isOpen) pollT = setTimeout(poll, ms); }
@@ -568,12 +645,14 @@
     np = d;
     const now = performance.now();
     if (!d?.playing) {
+      if (st.playing) ytCmd('pauseVideo');
       st.playing = false;
       if (!st.key) { $('title').textContent = t('stage.nothing'); $('artist').textContent = t('stage.nothingSub'); $('genre').textContent = ''; }
       setStatus(t('stage.nothing'), false);
       return;
     }
     const tr = d.track;
+    const wasPlaying = st.playing; const expected = progressMs(now);
     st.playing = Boolean(d.is_playing);
     if (d.duration_ms) st.duration = d.duration_ms;
     st.progress = d.progress_ms || 0; st.stamp = now;
@@ -586,7 +665,8 @@
       autoScene(now, first);
       updateUI(now);
       coverColors(tr.image).then((cols) => { if (cols && st.key === tr.id) setColors(cols); });
-    }
+      loadVideo(tr);
+    } else syncVideo(wasPlaying, expected);
     setStatusLive();
   }
 
@@ -614,6 +694,7 @@
     if (!isOpen) return;
     isOpen = false;
     clearTimeout(pollT); clearTimeout(idleT);
+    stopVideo(); st.key = ''; vid.key = '';
     cancelAnimationFrame(raf);
     closePicker();
     root.hidden = true; root.classList.remove('idle');

@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07o',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🎬',
+        t: ['Musikvideo auf der Bühne', 'Music video on stage', 'Clip sur la scène', 'Videoclip en el escenario', 'Video musicale sul palco', 'Musikvideo på scenen', 'Musikvideo på scenen'],
+        d: ['Gibt es ein offizielles Video, läuft es auf Wunsch stumm im Hintergrund der Stage – passend zur Stelle im Song.', 'If there is an official video, it can play muted behind the stage – in step with the song.', 'S’il existe un clip officiel, il peut tourner sans son derrière la scène, calé sur le titre.', 'Si hay un vídeo oficial, puede verse sin sonido detrás del escenario, al ritmo de la canción.', 'Se esiste un video ufficiale, può scorrere senza audio dietro il palco, al passo con il brano.', 'Finns en officiell video kan den spelas utan ljud bakom scenen – i takt med låten.', 'Findes der en officiel video, kan den køre uden lyd bag scenen – i takt med sangen.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07n',
     date: '2026-12-07',
     items: [
