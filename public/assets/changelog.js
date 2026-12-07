@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07i',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🕰️', go: 'overview',
+        t: ['Dein Song vor einem Jahr', 'Your song from a year ago', 'Ton titre d’il y a un an', 'Tu canción de hace un año', 'Il tuo brano di un anno fa', 'Din låt för ett år sedan', 'Din sang fra for et år siden'],
+        d: ['„Heute vor einem Jahr“ zeigt jetzt nur deinen Top-Song von damals – jeden Montag ein neuer.', '“On this day” now shows just your top song from back then – a new one every Monday.', '« Ce jour-là » montre maintenant ton titre phare d’alors – un nouveau chaque lundi.', '«Tal día como hoy» ahora muestra solo tu canción top de entonces, una nueva cada lunes.', '«Accadde oggi» ora mostra solo il tuo brano top di allora – uno nuovo ogni lunedì.', '”Den här dagen” visar nu bara din topplåt från då – en ny varje måndag.', '”På denne dag” viser nu kun din topsang fra dengang – en ny hver mandag.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07h',
     date: '2026-12-07',
     items: [

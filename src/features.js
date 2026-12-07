@@ -938,31 +938,32 @@ export async function friendCollection(account, friendId) {
 
 // ================================================================ Heute vor einem Jahr
 /** Was am heutigen Kalendertag in früheren Jahren lief (bis zu 5 Jahre zurück): Minuten + Top-Songs. */
+/** „Heute vor einem Jahr“: genau ein Song – der meistgehörte am Montag dieser Woche vor einem Jahr.
+ *  Wechselt nur einmal pro Woche (montags). Gab es an dem Tag nichts, zählt die ganze Woche damals;
+ *  sonst wird ein Jahr weiter zurückgegangen (bis 5 Jahre). */
 export async function onThisDay(userId) {
   const today = todayLocal();
-  const [y, m, d] = today.split('-').map(Number);
-  const { rows } = await query(
-    `WITH p AS (
-       SELECT extract(year FROM pl.played_at AT TIME ZONE $1)::int AS y, pl.track_id, pl.ms_played
-         FROM plays pl
-        WHERE pl.user_id = $2
-          AND extract(month FROM pl.played_at AT TIME ZONE $1) = $3 AND extract(day FROM pl.played_at AT TIME ZONE $1) = $4
-          AND extract(year FROM pl.played_at AT TIME ZONE $1) BETWEEN $5 - 5 AND $5 - 1
-     ),
-     tot AS (SELECT y, round(sum(ms_played) / 60000.0)::int AS minutes, count(*) AS plays FROM p GROUP BY y),
-     tr AS (SELECT y, track_id, count(*) AS n, row_number() OVER (PARTITION BY y ORDER BY count(*) DESC, sum(ms_played) DESC) AS rn FROM p GROUP BY y, track_id)
-     SELECT tot.y, tot.minutes, tot.plays, t.id, t.name, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS image, tr.n
-       FROM tot JOIN tr ON tr.y = tot.y AND tr.rn <= 5 JOIN tracks t ON t.id = tr.track_id
-      ORDER BY tot.y DESC, tr.rn`,
-    [TZ(), userId, m, d, y],
-  );
-  const years = [];
-  for (const r of rows) {
-    let e = years.find((x) => x.year === r.y);
-    if (!e) { e = { year: r.y, minutes: r.minutes, plays: Number(r.plays), tracks: [] }; years.push(e); }
-    e.tracks.push({ id: r.id, name: r.name, artists: r.artists, image: r.image, plays: Number(r.n) });
+  const t = new Date(`${today}T12:00:00Z`);
+  const monday = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const nextMonday = iso(new Date(monday.getTime() + 7 * 864e5));
+  for (let ago = 1; ago <= 5; ago++) {
+    const y = monday.getUTCFullYear() - ago; const m = monday.getUTCMonth();
+    const day = new Date(Date.UTC(y, m, Math.min(monday.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate()), 12));
+    for (const span of [1, 7]) {
+      const { rows } = await query(
+        `SELECT t.id, t.name, array_to_string(t.artist_names, ', ') AS artists, t.album_image AS image,
+                count(*)::int AS plays, round(sum(pl.ms_played) / 60000.0)::int AS minutes
+           FROM plays pl JOIN tracks t ON t.id = pl.track_id
+          WHERE pl.user_id = $2
+            AND (pl.played_at AT TIME ZONE $1)::date >= $3::date AND (pl.played_at AT TIME ZONE $1)::date < $3::date + $4::int
+          GROUP BY t.id ORDER BY count(*) DESC, sum(pl.ms_played) DESC, t.id LIMIT 1`,
+        [TZ(), userId, iso(day), span],
+      );
+      if (rows[0]) return { day: iso(day), week: span === 7, yearsAgo: ago, nextChange: nextMonday, track: rows[0] };
+    }
   }
-  return { day: today, years };
+  return { day: null, track: null, nextChange: nextMonday };
 }
 
 // ================================================================ Eigene Spotify-Playlisten durchsuchen

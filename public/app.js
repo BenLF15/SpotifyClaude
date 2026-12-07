@@ -2265,6 +2265,7 @@
       return;
     }
     try { if (changed && panel !== 'records' && rec.store) { rec.store = { view: 'room', entered: false }; rec.studio.mode = null; studioStopAudio(); stopRecordSong(true); document.querySelector('.store-lift')?.remove(); } } catch { /* Laden noch nicht initialisiert */ }
+    try { if (changed && String(recPlayer.key || '').startsWith('track:')) stopRecordSong(true); } catch { /* noch nichts geladen */ }
     const leftGroup = changed && groupOf(panel) !== groupOf(state.panel);
     state.panel = panel;
     session.set('panel', panel);
@@ -4389,24 +4390,27 @@
   }
 
   // ================================================================ Heute vor einem Jahr
-  const otd = { data: null, year: null, loading: false };
+  const otd = { data: null, loading: false };
   async function loadOnThisDay() {
     if (otd.loading || !state.spotify) return;
     otd.loading = true;
-    try { otd.data = await api('/api/onthisday'); otd.year = otd.data.years[0]?.year ?? null; renderOnThisDay(); } catch { /* egal */ } finally { otd.loading = false; }
+    try { otd.data = await api('/api/onthisday'); renderOnThisDay(); } catch { /* egal */ } finally { otd.loading = false; }
   }
   function renderOnThisDay() {
     const el = $('#otd-card');
     if (!el) return;
     const d = otd.data;
-    if (!d?.years?.length) { el.hidden = true; return; }
-    const cur = d.years.find((x) => x.year === otd.year) || d.years[0];
-    const ago = new Date().getFullYear() - cur.year;
-    el.innerHTML = `<header class="card-head"><div><h2>🕰️ ${esc(t('otd.title'))}</h2>
-        <p class="muted small">${esc(t(ago === 1 ? 'otd.subOne' : 'otd.sub', { n: ago, d: longDate.format(parseDay(d.day)) }))} · ${esc(t('n.minutes', { n: fmt(cur.minutes) }))}</p></div>
-        ${d.years.length > 1 ? `<div class="chips otd-years">${d.years.map((x) => `<button type="button" class="chip-btn" data-otd-year="${x.year}" aria-pressed="${x.year === cur.year}">${x.year}</button>`).join('')}</div>` : ''}</header>
-      <ol class="otd-list">${cur.tracks.map((x, i) => `<li style="--i:${i}">${imgOrPlaceholder(x.image, x.name)}<p><b>${esc(x.name)}</b><small>${esc(x.artists)} · ${fmt(x.plays)}×</small></p>
-        <button type="button" class="otd-play" data-otd-play="${esc(x.id)}" aria-label="${esc(t('otd.play'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></li>`).join('')}</ol>`;
+    if (!d?.track) { el.hidden = true; return; }
+    const x = d.track;
+    const when = longDate.format(parseDay(d.day));
+    const sub = d.week ? t(d.yearsAgo === 1 ? 'otd.weekOne' : 'otd.week', { n: d.yearsAgo, d: when }) : t(d.yearsAgo === 1 ? 'otd.subOne' : 'otd.sub', { n: d.yearsAgo, d: when });
+    el.innerHTML = `<header class="card-head"><div><h2>🕰️ ${esc(t('otd.title'))}</h2><p class="muted small">${esc(sub)}</p></div></header>
+      <div class="otd-hero">
+        ${imgOrPlaceholder(x.image, x.name)}
+        <p><b>${esc(x.name)}</b><small>${esc(x.artists)}</small><small>${esc(t('otd.stats', { n: fmt(x.plays), m: fmt(x.minutes) }))}</small></p>
+        <button type="button" class="otd-play" data-otd-play="${esc(x.id)}" aria-label="${esc(t('otd.play'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+      </div>
+      <p class="muted small otd-next">${esc(t('otd.next', { d: new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDay(d.nextChange)) }))}</p>`;
     el.hidden = false;
   }
   // Hörprobe eines Songs (läuft über den Platten-Player → stoppt beim Verlassen automatisch)
@@ -5752,6 +5756,7 @@
   }
 
   function stopRecordSong(immediate = false) {
+    $$('.otd-play.on').forEach((x) => x.classList.toggle('on', false));
     const a = recPlayer.el;
     recPlayer.key = null;
     recPlayer.el = null;
@@ -6091,8 +6096,6 @@
       if (dar) { openDetail('artist', dar.dataset.detailArtist); return; }
       if (e.target.closest('[data-story-start]')) { openStory(); return; }
       if (e.target.closest('[data-wrapped-story]')) { playWrappedStory(); return; }
-      const oy = e.target.closest('[data-otd-year]');
-      if (oy) { otd.year = Number(oy.dataset.otdYear); renderOnThisDay(); return; }
       const op = e.target.closest('[data-otd-play]');
       if (op) { playTrackPreview(op.dataset.otdPlay, op); return; }
       const wy = e.target.closest('[data-wrapped-year]');
