@@ -2632,7 +2632,7 @@
     if (el.dataset.track !== tr.id) {
       el.dataset.track = tr.id;
       el.innerHTML = `
-        <button type="button" class="np-main"${d.timesPlayed ? ` data-detail-track="${esc(tr.id)}"` : ''}>
+        <button type="button" class="np-main" data-stage title="${esc(t('stage.tap'))}" aria-label="${esc(`${t('stage.open')}: ${tr.name}`)}">
           <span class="np-cover">${imgOrPlaceholder(tr.image, tr.name)}</span>
           <span class="np-text">
             <span class="np-label"><span class="np-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="np-state"></span></span>
@@ -2671,6 +2671,18 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollNowPlaying(); });
   }
 
+  // Tippen auf „Läuft gerade“ öffnet die Now Playing Stage im Vollbild
+  function openStage() {
+    if (!window.SpotlfyStage) return;
+    stopRecordSong();
+    window.SpotlfyStage.open({
+      initial: np.data,
+      onInfo: (d) => { if (d?.playing) openDetail('track', d.track.id, d.track); },
+      onData: (d) => { np.data = d; np.fetchedAt = Date.now(); np.lastPoll = Date.now(); renderNowPlaying(); },
+      onClose: () => { renderNowPlaying(); $('#now-playing .np-main')?.focus({ preventScroll: true }); },
+    });
+  }
+
   // ================================================================ Hinweise: Datenschutz & neue Berechtigungen
   function renderNotices() {
     const acc = state.account;
@@ -2693,7 +2705,8 @@
   }
 
   // ================================================================ Details zu Song / Künstler
-  async function openDetail(kind, key) {
+  // fallback: Songdaten von Spotify, falls der Song noch nicht in der eigenen Statistik ist
+  async function openDetail(kind, key, fallback) {
     const dlg = $('#detail-dialog');
     const body = $('#detail-body');
     body.innerHTML = `${CLOSE_BTN('detail-close')}
@@ -2704,8 +2717,23 @@
       const d = await api(kind === 'track' ? `/api/track/${encodeURIComponent(key)}` : `/api/artist?name=${encodeURIComponent(key)}`);
       renderDetail(d);
     } catch (err) {
+      if (err.key === 'notFound' && fallback) { renderDetailFallback(fallback); return; }
       body.innerHTML = `${CLOSE_BTN('detail-close')}<p class="empty detail-empty">${esc(err.key === 'notFound' ? t('detail.notFound') : errMsg(err))}</p>`;
     }
+  }
+
+  function renderDetailFallback(tr) {
+    $('#detail-body').innerHTML = `${CLOSE_BTN('detail-close')}
+      <div class="detail-head">
+        <div class="detail-cover">${imgOrPlaceholder(tr.image, tr.name)}</div>
+        <div class="detail-who">
+          <span class="detail-kind">${esc(t('detail.track'))}</span>
+          <h2 id="detail-title">${esc(tr.name)}</h2>
+          <p class="muted small">${esc(tr.artists)}${tr.album ? ` · ${esc(tr.album)}` : ''}</p>
+        </div>
+      </div>
+      <p class="empty detail-empty">${esc(t('detail.notInStats'))}</p>
+      ${tr.url ? `<a class="btn btn-primary detail-open" href="${esc(tr.url)}" target="_blank" rel="noopener">${LINK_ICON}<span>${esc(t('np.open'))}</span></a>` : ''}`;
   }
 
   function renderDetail(d) {
@@ -6129,6 +6157,7 @@
     document.addEventListener('click', (e) => {
       const cd = e.target.closest('[data-close-dialog]');
       if (cd) { cd.closest('dialog')?.close(); return; }
+      if (e.target.closest('[data-stage]')) { openStage(); return; }
       const dtr = e.target.closest('[data-detail-track]');
       if (dtr) { openDetail('track', dtr.dataset.detailTrack); return; }
       const dar = e.target.closest('[data-detail-artist]');

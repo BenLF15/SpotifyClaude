@@ -862,9 +862,14 @@ export async function recentPlaylists(accountId) {
 
 const nowCache = new Map();
 
-export async function nowPlaying(userId) {
+export async function nowPlaying(userId, maxAge = 10_000) {
   const hit = nowCache.get(userId);
-  if (hit && Date.now() - hit.at < 10_000) return hit.data;
+  if (hit && Date.now() - hit.at < maxAge) {
+    const d = hit.data;
+    // Fortschritt um die Zeit seit der Abfrage weiterzählen
+    if (!d.playing || !d.is_playing) return d;
+    return { ...d, progress_ms: Math.min(d.duration_ms, d.progress_ms + (Date.now() - hit.at)) };
+  }
   if (missingScopes(await userScope(userId), NOW_PLAYING_SCOPES).length) return { needsReauth: true, playing: false };
   let data = { playing: false };
   try {

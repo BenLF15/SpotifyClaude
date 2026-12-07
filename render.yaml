@@ -38,6 +38,9 @@ services:
       # optional: Last.fm-Hörerzahlen für die Bekanntheit der Platten (kostenloser Schlüssel: last.fm/api)
       - key: LASTFM_API_KEY
         sync: false
+      # optional: Claude stimmt die Now Playing Stage auf den Song ein (console.anthropic.com); ohne Schlüssel Sofort-Modus
+      - key: ANTHROPIC_API_KEY
+        sync: false
       # optional: Konzert-Tipps (einer von beiden reicht; Ticketmaster: developer.ticketmaster.com, Bandsintown: artists.bandsintown.com)
       - key: TICKETMASTER_API_KEY
         sync: false
