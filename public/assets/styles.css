@@ -3996,3 +3996,12 @@ html, body { overscroll-behavior-y: contain; }
 .ct-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .ct-form input[type=text], .ct-form select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
 .ct-form p { flex-basis: 100%; margin: 0; }
+
+/* ================================================================== Push & Offline */
+.push-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.push-prefs { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.push-prefs .settings-row { margin: 0; padding: 0; border: 0; }
+.offline-bar { position: fixed; z-index: 60; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); transform: translateX(-50%);
+  max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text); border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); animation: st-in 0.4s var(--ease) both; }

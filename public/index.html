@@ -16,18 +16,19 @@
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32" />
   <title>Spotlfy</title>
-  <script src="/assets/theme.js?v=20261207w"></script>
-  <script src="/assets/i18n.js?v=20261207w"></script>
-  <link rel="stylesheet" href="/assets/styles.css?v=20261207w" />
-  <script src="/assets/festart.js?v=20261207w" defer></script>
-  <script src="/assets/changelog.js?v=20261207w" defer></script>
+  <script src="/assets/theme.js?v=20261207x"></script>
+  <script src="/assets/i18n.js?v=20261207x"></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=20261207x" />
+  <script src="/assets/festart.js?v=20261207x" defer></script>
+  <script src="/assets/changelog.js?v=20261207x" defer></script>
   <script src="/vendor/chart.umd.min.js" defer></script>
-  <script src="/app.js?v=20261207w" defer></script>
+  <script src="/app.js?v=20261207x" defer></script>
 </head>
 <body>
   <div class="statusbar-bg" aria-hidden="true"></div>
   <div class="aurora" aria-hidden="true"></div>
 
+  <div class="offline-bar" id="offline-bar" role="status" hidden><span aria-hidden="true">📴</span> <span id="offline-text"></span></div>
   <header class="topbar">
     <a class="brand" href="/" data-goto="overview" data-i18n-attr="aria-label:aria.toOverview">
       <span class="brand-logo-wrap"><img src="/assets/logo-animated.svg" alt="" width="38" height="38" class="brand-logo" /></span>
@@ -393,6 +394,33 @@
         <div class="settings-row">
           <div><h3 class="settings-label" data-i18n="settings.language"></h3></div>
           <div class="lang-picker" id="lang-picker" role="radiogroup" data-i18n-attr="aria-label:settings.language"></div>
+        </div>
+      </section>
+
+      <section class="card" id="push-settings" hidden>
+        <header class="card-head"><div><h2>🔔 <span data-i18n="push.title"></span></h2><p class="muted small" id="push-sub"></p></div></header>
+        <div class="push-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="push-enable" data-i18n="push.enable"></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="push-test" data-i18n="push.test" hidden></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="push-disable" data-i18n="push.disable" hidden></button>
+        </div>
+        <div class="push-prefs" id="push-prefs" hidden>
+          <div class="settings-row">
+            <div><h3 class="settings-label" data-i18n="push.streak"></h3><p class="muted small" data-i18n="push.streakHint"></p></div>
+            <button type="button" class="switch" data-push-pref="streak" role="switch" aria-checked="false" data-i18n-attr="aria-label:push.streak"><span class="switch-knob"></span></button>
+          </div>
+          <div class="settings-row">
+            <div><h3 class="settings-label" data-i18n="push.shop"></h3><p class="muted small" data-i18n="push.shopHint"></p></div>
+            <button type="button" class="switch" data-push-pref="shop" role="switch" aria-checked="false" data-i18n-attr="aria-label:push.shop"><span class="switch-knob"></span></button>
+          </div>
+          <div class="settings-row">
+            <div><h3 class="settings-label" data-i18n="push.friends"></h3><p class="muted small" data-i18n="push.friendsHint"></p></div>
+            <button type="button" class="switch" data-push-pref="friends" role="switch" aria-checked="false" data-i18n-attr="aria-label:push.friends"><span class="switch-knob"></span></button>
+          </div>
+          <div class="settings-row">
+            <div><h3 class="settings-label" data-i18n="push.wrapped"></h3><p class="muted small" data-i18n="push.wrappedHint"></p></div>
+            <button type="button" class="switch" data-push-pref="wrapped" role="switch" aria-checked="false" data-i18n-attr="aria-label:push.wrapped"><span class="switch-knob"></span></button>
+          </div>
         </div>
       </section>
 

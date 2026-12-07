@@ -326,3 +326,21 @@ CREATE TABLE IF NOT EXISTS concert_cache (
   data       jsonb NOT NULL,
   fetched_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Push-Benachrichtigungen: Geräte-Abos, Einstellungen je Konto, Protokoll gegen Doppel-Sendungen
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS push_prefs jsonb;
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id          bigserial PRIMARY KEY,
+  account_id  bigint NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  endpoint    text NOT NULL UNIQUE,
+  p256dh      text NOT NULL,
+  auth        text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS push_subscriptions_account_idx ON push_subscriptions (account_id);
+CREATE TABLE IF NOT EXISTS push_log (
+  account_id  bigint NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  key         text NOT NULL,
+  sent_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, key)
+);

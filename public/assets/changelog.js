@@ -7,6 +7,58 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-07h',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🔎',
+        t: ['Suche überall', 'Search everywhere', 'Recherche partout', 'Buscar en todo', 'Cerca ovunque', 'Sök överallt', 'Søg overalt'],
+        d: ['Die Lupe oben (oder „/“) durchsucht Songs, Künstler, Sammlung, Freunde und Playlisten auf einmal.', 'The magnifier at the top (or “/”) searches songs, artists, collection, friends and playlists at once.', 'La loupe en haut (ou « / ») cherche titres, artistes, collection, amis et playlists d’un coup.', 'La lupa de arriba (o «/») busca canciones, artistas, colección, amigos y playlists a la vez.', 'La lente in alto (o «/») cerca brani, artisti, collezione, amici e playlist insieme.', 'Förstoringsglaset uppe (eller ”/”) söker låtar, artister, samling, vänner och spellistor på en gång.', 'Luppen øverst (eller ”/”) søger sange, kunstnere, samling, venner og playlister på én gang.'],
+      },
+      {
+        icon: '🎤', go: 'profile',
+        t: ['Konzert-Tipps', 'Concert tips', 'Conseils concerts', 'Conciertos recomendados', 'Concerti consigliati', 'Konserttips', 'Koncerttips'],
+        d: ['Konzerte deiner Top-Künstler in der Nähe – Ort und Umkreis wählst du im Profil.', 'Concerts by your top artists nearby – pick place and radius in your profile.', 'Concerts de tes artistes préférés près de chez toi – lieu et rayon dans ton profil.', 'Conciertos de tus artistas top cerca: elige lugar y radio en tu perfil.', 'Concerti dei tuoi artisti top vicino a te – luogo e raggio nel profilo.', 'Konserter med dina toppartister i närheten – välj plats och radie i profilen.', 'Koncerter med dine topkunstnere i nærheden – vælg sted og radius i profilen.'],
+      },
+      {
+        icon: '🔔', go: 'profile',
+        t: ['Benachrichtigungen', 'Notifications', 'Notifications', 'Notificaciones', 'Notifiche', 'Aviseringar', 'Notifikationer'],
+        d: ['Auf Wunsch Hinweise, wenn deine Serie in Gefahr ist, bei Freundschaftsanfragen, neuem Tagesangebot oder deinem Rückblick.', 'Optional alerts when your streak is at risk, for friend requests, new daily offers or your Wrapped.', 'Alertes au choix : série en danger, demandes d’ami, offres du jour ou ton bilan.', 'Avisos opcionales: racha en peligro, solicitudes de amistad, ofertas del día o tu resumen.', 'Avvisi a scelta: serie a rischio, richieste di amicizia, offerte del giorno o il tuo riepilogo.', 'Valfria aviseringar: svit i fara, vänförfrågningar, dagserbjudanden eller din återblick.', 'Valgfrie beskeder: stime i fare, venneanmodninger, dagstilbud eller dit tilbageblik.'],
+      },
+      {
+        icon: '📴',
+        t: ['Offline-Modus', 'Offline mode', 'Mode hors ligne', 'Modo sin conexión', 'Modalità offline', 'Offlineläge', 'Offlinetilstand'],
+        d: ['Ohne Netz zeigt die App den zuletzt geladenen Stand statt einer leeren Seite.', 'Without a connection the app shows the last loaded data instead of an empty page.', 'Sans réseau, l’app affiche les dernières données chargées au lieu d’une page vide.', 'Sin conexión, la app muestra los últimos datos cargados en vez de una página vacía.', 'Senza rete l’app mostra gli ultimi dati caricati invece di una pagina vuota.', 'Utan nät visar appen senast laddade data i stället för en tom sida.', 'Uden net viser appen de senest indlæste data i stedet for en tom side.'],
+      },
+    ],
+  },
+  {
+    id: '2026-12-07g',
+    date: '2026-12-07',
+    items: [
+      {
+        icon: '🕰️', go: 'overview',
+        t: ['Heute vor einem Jahr', 'One year ago today', 'Il y a un an aujourd’hui', 'Hoy hace un año', 'Un anno fa oggi', 'I dag för ett år sedan', 'I dag for et år siden'],
+        d: ['Auf der Startseite: was du am selben Tag vor einem Jahr (und früher) gehört hast – mit Hörprobe.', 'On the start page: what you listened to on this day a year ago (and earlier) – with previews.', 'Sur l’accueil : ce que tu écoutais ce jour-là il y a un an (et avant) – avec extraits.', 'En el inicio: lo que escuchabas este día hace un año (y antes), con avances.', 'Nella home: cosa ascoltavi questo giorno un anno fa (e prima) – con anteprime.', 'På startsidan: vad du lyssnade på samma dag för ett år sedan (och tidigare) – med smakprov.', 'På forsiden: hvad du lyttede til samme dag for et år siden (og før) – med smagsprøver.'],
+      },
+      {
+        icon: '🎚️', go: 'records',
+        t: ['Plattenspieler', 'Turntable', 'Platine', 'Tocadiscos', 'Giradischi', 'Skivspelare', 'Pladespiller'],
+        d: ['Leg gekaufte Platten auf den Plattenspieler und hör rein – mit drehender Platte und Tonarm.', 'Put records you bought on the turntable and listen – with spinning vinyl and tonearm.', 'Pose tes vinyles achetés sur la platine et écoute – disque qui tourne et bras.', 'Pon los discos comprados en el tocadiscos y escucha, con vinilo girando y brazo.', 'Metti i dischi acquistati sul giradischi e ascolta – con disco che gira e braccio.', 'Lägg köpta skivor på skivspelaren och lyssna – med snurrande vinyl och tonarm.', 'Læg købte plader på pladespilleren og lyt – med snurrende vinyl og pickuparm.'],
+      },
+      {
+        icon: '🧩', go: 'records',
+        t: ['Sammel-Sets', 'Collector sets', 'Collections à compléter', 'Sets de colección', 'Set da collezione', 'Samlarset', 'Samlesæt'],
+        d: ['Sammle alle Alben eines Künstlers und bekomm dafür Gold- oder Platin-Noten.', 'Collect all albums by an artist and earn gold or platinum notes.', 'Collectionne tous les albums d’un artiste et gagne des notes or ou platine.', 'Colecciona todos los álbumes de un artista y gana notas de oro o platino.', 'Colleziona tutti gli album di un artista e ottieni note d’oro o platino.', 'Samla alla album av en artist och få guld- eller platinanoter.', 'Saml alle albums af en kunstner og få guld- eller platinnoder.'],
+      },
+      {
+        icon: '📚', go: 'playlists',
+        t: ['Deine Playlisten', 'Your playlists', 'Tes playlists', 'Tus playlists', 'Le tue playlist', 'Dina spellistor', 'Dine playlister'],
+        d: ['Durchsuche und sortiere deine Spotify-Playlisten nach Name, A–Z, Erscheinung und mehr.', 'Search and sort your Spotify playlists by name, A–Z, release date and more.', 'Cherche et trie tes playlists Spotify par nom, A–Z, date de sortie et plus.', 'Busca y ordena tus playlists de Spotify por nombre, A–Z, lanzamiento y más.', 'Cerca e ordina le tue playlist Spotify per nome, A–Z, uscita e altro.', 'Sök och sortera dina Spotify-spellistor efter namn, A–Ö, utgivning med mera.', 'Søg og sortér dine Spotify-playlister efter navn, A–Å, udgivelse og mere.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07f',
     date: '2026-12-07',
     items: [

@@ -13,10 +13,12 @@ import * as features from './features.js';
 import { lastBackup, restoreBackup, streamBackup } from './backup.js';
 import * as records from './records.js';
 import { isEnriching, startScheduler, syncAllDue, triggerEnrich, triggerSync } from './scheduler.js';
+import { pushJob } from './push.js';
 import { coverProxy } from './covers.js';
 import { apiBlock } from './sync.js';
 import * as preview from './preview.js';
 import * as concerts from './concerts.js';
+import * as push from './push.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -178,7 +180,9 @@ app.get('/cron/run', async (req, res) => {
     crypto.timingSafeEqual(Buffer.from(key), Buffer.from(config.cronSecret));
   if (!ok) return res.status(404).end();
   try {
-    res.json(await syncAllDue());
+    const result = await syncAllDue();
+    await pushJob().catch((err) => console.error('[push] Fehler:', err.message));
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -427,7 +431,11 @@ api.get('/friends', wrap(async (req, res) => res.json(await features.listFriends
 api.post(
   '/friends',
   express.json({ limit: '1kb' }),
-  wrap(async (req, res) => res.json(await features.requestFriend(req.account.id, req.body?.username))),
+  wrap(async (req, res) => {
+    const r = await features.requestFriend(req.account.id, req.body?.username);
+    if (r.status === 'pending' && r.targetId) push.notify(r.targetId, 'friends', { key: `friend:${req.account.id}:${new Date().toISOString().slice(0, 10)}`, vars: { u: req.account.username }, url: '/?open=friends' }).catch(() => {});
+    res.json({ status: r.status, username: r.username });
+  }),
 );
 api.get('/friends/:id/collection', wrap(async (req, res) => res.json(await features.friendCollection(req.account, idParam(req)))));
 api.post(
@@ -665,6 +673,14 @@ api.get('/track/:id', wrap(async (req, res) => res.json(await features.trackDeta
 api.get('/artist', wrap(async (req, res) => res.json(await features.artistDetail(req.sid, String(req.query.name || '').slice(0, 200)))));
 api.get('/playlists', wrap(async (req, res) => res.json({ playlists: await features.myPlaylists(req.account, { fresh: req.query.fresh === '1' }) })));
 api.get('/playlists/:id/tracks', wrap(async (req, res) => res.json({ tracks: await features.playlistTracks(req.account, req.params.id) })));
+api.get('/push', wrap(async (req, res) => res.json({ publicKey: await push.publicKey(), prefs: await push.prefs(req.account.id) })));
+api.post('/push/subscribe', express.json({ limit: '4kb' }), wrap(async (req, res) => {
+  try { await push.subscribe(req.account.id, req.body?.subscription); } catch (err) { if (err.status === 400) return res.status(400).json({ error: err.message }); throw err; }
+  res.json({ ok: true });
+}));
+api.post('/push/unsubscribe', express.json({ limit: '4kb' }), wrap(async (req, res) => { await push.unsubscribe(req.account.id, req.body?.endpoint); res.json({ ok: true }); }));
+api.post('/push/prefs', express.json({ limit: '2kb' }), wrap(async (req, res) => res.json({ prefs: await push.savePrefs(req.account.id, req.body || {}) })));
+api.post('/push/test', wrap(async (req, res) => res.json({ sent: await push.notify(req.account.id, 'test', { url: '/?open=profile' }) })));
 api.get('/concerts', wrap(async (req, res) => res.json(await concerts.concertTips(req.account))));
 api.post('/me/concerts', express.json({ limit: '2kb' }), wrap(async (req, res) => {
   await concerts.saveConcertLocation(req.account.id, req.body || {});

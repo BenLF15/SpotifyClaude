@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { query } from './db.js';
 import { enrichMetadata, runCron } from './sync.js';
 import { classifyPendingArtists } from './genres.js';
+import { pushJob } from './push.js';
 
 const running = new Map();
 const enriching = new Set();
@@ -91,6 +92,11 @@ async function tick() {
     if (n) console.log(`[scheduler] ${new Date().toISOString()} ${n} Nutzer synchronisiert`);
   } catch (err) {
     console.error('[scheduler] Fehler:', err.message);
+  }
+  try {
+    await pushJob(); // Benachrichtigungen (Serie in Gefahr, Tagesangebot, Rückblick)
+  } catch (err) {
+    console.error('[push] Fehler:', err.message);
   }
   try {
     // Eigene Genre-Einordnung: pro Minute bis zu 20 neue Künstler (MusicBrainz: 1 Anfrage/s)

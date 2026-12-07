@@ -7,6 +7,22 @@
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   }
 
+  // Offline-Hinweis: zeigt, wenn das Netz fehlt bzw. Daten aus dem Zwischenspeicher dieses Geräts kommen
+  const offline = {
+    cached: false,
+    mark(v) { if (v !== this.cached) { this.cached = v; this.render(); } },
+    render() {
+      const bar = document.getElementById('offline-bar');
+      if (!bar || !window.SpotlfyI18n) return;
+      const off = !navigator.onLine || this.cached;
+      bar.hidden = !off;
+      document.body.classList.toggle('is-offline', off);
+      document.getElementById('offline-text').textContent = window.SpotlfyI18n.t(navigator.onLine ? 'offline.cached' : 'offline.text');
+    },
+  };
+  window.addEventListener('online', () => { offline.cached = false; offline.render(); });
+  window.addEventListener('offline', () => offline.render());
+
   // ================================================================ Helpers & Sprache
   const I = window.SpotlfyI18n;
   const t = I.t;
@@ -58,7 +74,9 @@
   };
 
   async function api(path, opts = {}) {
-    const res = await fetch(path, { credentials: 'same-origin', ...opts });
+    let res;
+    try { res = await fetch(path, { credentials: 'same-origin', ...opts }); } catch (err) { offline.mark(true); throw err; }
+    offline.mark(res.headers.get('X-Spotlfy-Offline') === '1');
     if (res.status === 401) {
       location.href = '/login';
       throw new Error('unauthorized');
@@ -2305,6 +2323,7 @@
       toast(I.D[`sperr.${e}`] ? t(`sperr.${e}`) : t('sperr.generic', { e }), true);
     }
     // window.history ausdrücklich, weil „history“ hier der Verlaufs-Zustand ist
+    if (q.get('open')) setTimeout(() => openDeepLink(q.get('open')), 600);
     if ([...q.keys()].length) window.history.replaceState(null, '', '/');
     return q.has('connected');
   }
@@ -4245,6 +4264,76 @@
     });
   }
 
+  // ================================================================ Push-Benachrichtigungen
+  const pushState = { key: null, prefs: null, sub: null };
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64ToBytes = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+  async function loadPush() {
+    const box = $('#push-settings');
+    if (!box) return;
+    box.hidden = false;
+    if (!pushSupported()) { renderPush(); return; }
+    try {
+      const d = await api('/api/push');
+      pushState.key = d.publicKey; pushState.prefs = d.prefs;
+      const reg = await navigator.serviceWorker.getRegistration();
+      pushState.sub = reg ? await reg.pushManager.getSubscription() : null;
+    } catch { /* offline */ }
+    renderPush();
+  }
+  function renderPush() {
+    const on = Boolean(pushState.sub) && Notification?.permission === 'granted';
+    const ios = /iPhone|iPad/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
+    $('#push-sub').textContent = !pushSupported() ? t(ios ? 'push.ios' : 'push.unsupported')
+      : Notification.permission === 'denied' ? t('push.denied') : on ? t('push.onHint') : t('push.sub');
+    $('#push-enable').hidden = on || !pushSupported() || Notification.permission === 'denied';
+    $('#push-test').hidden = !on; $('#push-disable').hidden = !on;
+    $('#push-prefs').hidden = !on;
+    $$('[data-push-pref]').forEach((b) => b.setAttribute('aria-checked', String(Boolean(pushState.prefs?.[b.dataset.pushPref]))));
+  }
+  async function enablePush() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { renderPush(); return; }
+      const reg = await navigator.serviceWorker.ready;
+      if (!pushState.key) pushState.key = (await api('/api/push')).publicKey;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushState.key) });
+      await postJSON('/api/push/subscribe', { subscription: sub.toJSON() });
+      pushState.sub = sub;
+      toast(t('push.enabled'));
+    } catch (err) { toast(t('push.failed'), true); console.warn(err); }
+    renderPush();
+  }
+  async function disablePush() {
+    try {
+      const sub = pushState.sub;
+      if (sub) { await postJSON('/api/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+      pushState.sub = null; toast(t('push.disabled'));
+    } catch (err) { toast(errMsg(err), true); }
+    renderPush();
+  }
+  function bindPush() {
+    $('#push-enable')?.addEventListener('click', enablePush);
+    $('#push-disable')?.addEventListener('click', disablePush);
+    $('#push-test')?.addEventListener('click', async () => {
+      try { const r = await postJSON('/api/push/test', {}); if (!r.sent) toast(t('push.failed'), true); } catch (err) { toast(errMsg(err), true); }
+    });
+    $$('[data-push-pref]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.pushPref; const v = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(v));
+      try { pushState.prefs = (await postJSON('/api/push/prefs', { [k]: v })).prefs; } catch (err) { toast(errMsg(err), true); }
+      renderPush();
+    }));
+    // Klick auf eine Benachrichtigung bei offener App → passenden Bereich öffnen
+    navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') openDeepLink(e.data.open); });
+    // Abmelden: zwischengespeicherte Daten dieses Kontos löschen
+    document.querySelector('form[action="/logout"]')?.addEventListener('submit', () => navigator.serviceWorker?.controller?.postMessage({ type: 'clear-private' }));
+  }
+  function openDeepLink(open) {
+    if (open === 'records') { openRecordsTab('shop'); return; }
+    if (PANELS.includes(open)) { showPanel(open); window.scrollTo({ top: 0, behavior: 'auto' }); }
+  }
+
   // ================================================================ Konzert-Tipps
   const ct = { data: null, geo: null };
   async function loadConcerts() {
@@ -6109,6 +6198,9 @@
     bindPlaylists();
     bindGlobalSearch();
     bindConcerts();
+    bindPush();
+    loadPush();
+    offline.render();
     bindOffscreenPause();
     bindAutoHideTopbar();
     const justConnected = handleQueryFlags();

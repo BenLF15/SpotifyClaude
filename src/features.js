@@ -622,7 +622,7 @@ export async function requestFriend(accountId, username) {
     );
     if (cnt[0].n >= 100) throw new UserError('Zu viele Freunde.', 400, 'friendLimit');
     await db.query('INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2)', [accountId, target.id]);
-    return { status: 'pending', username: target.username };
+    return { status: 'pending', username: target.username, targetId: target.id };
   });
 }
 
