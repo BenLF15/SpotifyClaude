@@ -18,7 +18,7 @@
   };
 
   // ------------------------------------------------------------ DOM
-  let root, cv, ctx, snap, sctx, $;
+  let root, cv, ctx, snap, sctx, fxc, fctx, $;
   function build() {
     root = document.createElement('div');
     root.className = 'stage';
@@ -56,6 +56,7 @@
         <div class="stage-bar"><b data-s="bar"></b></div>
         <div class="stage-time"><span data-s="tnow">0:00</span><span data-s="tdur">0:00</span></div>
       </section>
+      <canvas class="stage-fx" aria-hidden="true"></canvas>
       <div class="stage-play stage-ui" data-s="play" hidden>
         <button type="button" class="stage-ic" data-s="pPrev"></button>
         <button type="button" class="stage-ic stage-pp" data-s="pToggle"></button>
@@ -76,6 +77,7 @@
     document.body.append(root);
     $ = (k) => root.querySelector(`[data-s="${k}"]`);
     cv = root.querySelector('.stage-cv');
+    fxc = root.querySelector('.stage-fx'); fctx = fxc.getContext('2d');
     ctx = cv.getContext('2d');
     snap = document.createElement('canvas');
     sctx = snap.getContext('2d');
@@ -96,6 +98,15 @@
     $('closePick').onclick = () => closePicker();
     $('picker').addEventListener('click', (e) => { if (e.target === $('picker')) closePicker(); });
     ['pointermove', 'pointerdown', 'touchstart', 'keydown'].forEach((ev) => root.addEventListener(ev, wake, { passive: true }));
+    // Tipp-Effekte dort, wo getippt wird (nicht auf Knöpfen und Fenstern); Ziehen hinterlässt eine Funkenspur
+    const free = (e) => !e.target.closest('button, a, .stage-sheet, .stage-vprompt, .stage-msg');
+    let down = false; let lastTrail = 0;
+    root.addEventListener('pointerdown', (e) => { if (!free(e)) return; down = true; tapFx(e.clientX, e.clientY); }, { passive: true });
+    root.addEventListener('pointermove', (e) => {
+      if (!down || !free(e)) return; const now = performance.now();
+      if (now - lastTrail > 35) { lastTrail = now; trailFx(e.clientX, e.clientY); }
+    }, { passive: true });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => root.addEventListener(ev, () => { down = false; }, { passive: true }));
     document.addEventListener('fullscreenchange', () => { if (root) labels(); });
     document.addEventListener('keydown', onKey);
     addEventListener('resize', () => { if (isOpen) resize(); });
@@ -138,7 +149,8 @@
   function resize() {
     DPR = Math.min(devicePixelRatio || 1, 2);
     W = innerWidth; H = innerHeight; R = Math.min(W, H);
-    for (const c of [cv, snap]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+    for (const c of [cv, snap, fxc]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+    fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
 
@@ -602,6 +614,62 @@
     G.art = paletteArt(cols); newMoves(); G.layers = []; G.next = clock; G.fresh = true;
   }
 
+  // ------------------------------------------------------------ Tipp-Effekte (eigene Ebene, auch über dem Musikvideo)
+  // Jeder Tipp würfelt eine von fünf kurzen Formen (Funkenring, Sternschnuppen, Wellen, Konfetti, Blütenblätter)
+  // in den aktuellen Cover-Farben; nach ca. 1 s ist alles verglüht.
+  let FX = []; let fxDirty = false;
+  const easeOut = (p) => 1 - (1 - p) ** 3;
+  function tapFx(x, y) {
+    const kind = ri(0, 4); const RM = RMQ.matches;
+    const n = RM ? 6 : kind === 2 ? 0 : ri(16, 28);
+    const parts = Array.from({ length: n }, (_, i) => ({ a: kind === 4 ? (i / n) * TAU : rr(0, TAU), d: rr(0.5, 1) * R * (kind === 1 ? 0.24 : 0.15), s: rr(1.5, 4), k: 1 + ri(0, 2), r: rr(0, TAU), w: rr(-8, 8) }));
+    FX.push({ x, y, kind, t0: performance.now(), life: kind === 2 ? 1100 : 900, parts });
+    if (FX.length > 30) FX.shift();
+  }
+  function trailFx(x, y) {
+    const parts = Array.from({ length: 4 }, () => ({ a: rr(0, TAU), d: rr(0.2, 1) * R * 0.05, s: rr(1, 2.6), k: 1 + ri(0, 2), r: 0, w: 0 }));
+    FX.push({ x, y, kind: 5, t0: performance.now(), life: 650, parts });
+    if (FX.length > 60) FX.shift();
+  }
+  function drawFx(now) {
+    if (!FX.length && !fxDirty) return;
+    fctx.clearRect(0, 0, W, H); fxDirty = FX.length > 0;
+    const c = st.cur; fctx.globalCompositeOperation = 'lighter';
+    FX = FX.filter((f) => {
+      const p = (now - f.t0) / f.life; if (p >= 1) return false;
+      const e = easeOut(p); const al = 1 - p; const { x, y } = f;
+      if (p < 0.25 && f.kind !== 5) { // kurzer Lichtblitz in der Mitte
+        const r0 = R * 0.06 * (1 + p * 2); const g = fctx.createRadialGradient(x, y, 0, x, y, r0);
+        g.addColorStop(0, rgba(c[3], 0.7 * (1 - p * 4))); g.addColorStop(1, rgba(c[3], 0)); fctx.fillStyle = g; fctx.fillRect(x - r0, y - r0, r0 * 2, r0 * 2);
+      }
+      if (f.kind === 0 || f.kind === 2) { // Ring bzw. drei Wellen
+        const rings = f.kind === 2 ? [0, 0.15, 0.3] : [0];
+        rings.forEach((dl, i) => {
+          const q = Math.max(0, (p - dl) / (1 - dl)); if (q <= 0) return;
+          fctx.strokeStyle = rgba(c[1 + (i % 3)], (1 - q) * 0.9); fctx.lineWidth = 3 * (1 - q) + 0.5;
+          fctx.beginPath(); fctx.arc(x, y, R * 0.015 + easeOut(q) * R * (f.kind === 2 ? 0.16 : 0.11), 0, TAU); fctx.stroke();
+        });
+      }
+      for (const q of f.parts) {
+        const dist = q.d * e; const px = x + Math.cos(q.a) * dist; const py = y + Math.sin(q.a) * dist + (f.kind === 3 ? p * p * R * 0.08 : 0);
+        const col = c[q.k];
+        if (f.kind === 0 || f.kind === 1) { // Funken als kurze Striche
+          const tl = (f.kind === 1 ? 14 : 7) * (1 - p); fctx.strokeStyle = rgba(col, al); fctx.lineWidth = q.s * 0.6; fctx.lineCap = 'round';
+          fctx.beginPath(); fctx.moveTo(px, py); fctx.lineTo(px - Math.cos(q.a) * tl, py - Math.sin(q.a) * tl); fctx.stroke();
+        } else if (f.kind === 3) { // Konfetti
+          fctx.save(); fctx.translate(px, py); fctx.rotate(q.r + p * q.w); fctx.fillStyle = rgba(col, al); fctx.fillRect(-q.s, -q.s * 0.5, q.s * 2, q.s); fctx.restore();
+        } else if (f.kind === 4) { // Blütenblätter im Kreis
+          fctx.save(); fctx.translate(px, py); fctx.rotate(q.a + p * 2); fctx.fillStyle = rgba(col, al * 0.85);
+          fctx.beginPath(); fctx.ellipse(0, 0, q.s * 2.2 * (1 - p * 0.5), q.s * 0.9, 0, 0, TAU); fctx.fill(); fctx.restore();
+        } else { // Spur: kleine glühende Punkte
+          fctx.fillStyle = rgba(col, al); fctx.beginPath(); fctx.arc(px, py, q.s * (1 - p * 0.6), 0, TAU); fctx.fill();
+        }
+      }
+      return true;
+    });
+    fctx.globalCompositeOperation = 'source-over';
+  }
+
   // ------------------------------------------------------------ Szenenwechsel mit Überblendung
   function snapshot() {
     if (!drawn) return;
@@ -691,6 +759,7 @@
     for (let i = 0; i < 4; i++) st.cur[i] = lerp(st.cur[i], st.tgt[i], kc);
     st.e += (st.eT - st.e) * (1 - 0.94 ** (dt * 60));
     const b = RM ? 0 : Math.exp(-ph * 5) * (0.3 + st.e * 0.7) * (st.playing ? 1 : 0.2);
+    drawFx(now);
     if (vid.frame) { if (now - uiT > 250) { uiT = now; updateUI(now); } return; }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     if (st.auto) drawGen(clock, b, st.cur); else D[st.scene](clock, b, st.cur, st.e, beat && st.playing);

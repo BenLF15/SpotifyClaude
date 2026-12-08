@@ -4141,3 +4141,6 @@ html.stage-open, html.stage-open body { overflow: hidden; }
 .np-ctl button[data-np='toggle'] { color: var(--text); }
 .np-ctl svg { width: 18px; height: 18px; fill: currentColor; }
 @media (max-width: 420px) { .np-ctl [data-np='previous'] { display: none; } }
+/* Stage: Tipp-Effekte über Animation/Video, unter den Knöpfen */
+.stage-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.stage { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

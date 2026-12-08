@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08f',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '✨',
+        t: ['Tipp-Effekte auf der Stage', 'Tap effects on the stage', 'Effets au toucher sur la scène', 'Efectos al tocar en el escenario', 'Effetti al tocco sul palco', 'Tryckeffekter på scenen', 'Tryk-effekter på scenen'],
+        d: ['Tippe auf die Stage: Funken, Wellen oder Konfetti in den Cover-Farben – beim Ziehen eine Leuchtspur.', 'Tap the stage: sparks, ripples or confetti in the cover colors – drag for a glowing trail.', 'Touche la scène : étincelles, ondes ou confettis aux couleurs de la pochette – glisse pour une traînée lumineuse.', 'Toca el escenario: chispas, ondas o confeti con los colores de la portada; arrastra para una estela de luz.', 'Tocca il palco: scintille, onde o coriandoli nei colori della copertina – trascina per una scia luminosa.', 'Tryck på scenen: gnistor, vågor eller konfetti i omslagets färger – dra för ett lysande spår.', 'Tryk på scenen: gnister, bølger eller konfetti i coverets farver – træk for et lysende spor.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08e',
     date: '2026-12-08',
     items: [
