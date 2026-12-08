@@ -92,9 +92,10 @@ export async function worldMap(userId) {
       first: c.first,
     }));
 
-  // Tipps: drei Länder, aus denen noch nichts lief – wechseln täglich
-  const day = todayLocal();
-  const open = Object.keys(TIPS).filter((k) => !map.has(k)).sort((a, b) => hash(`${day}${userId}${a}`) - hash(`${day}${userId}${b}`));
+  // Tipps: drei Länder, aus denen noch nichts lief – wechseln einmal pro Woche (montags)
+  const t = new Date(`${todayLocal()}T12:00:00Z`);
+  const week = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+  const open = Object.keys(TIPS).filter((k) => !map.has(k)).sort((a, b) => hash(`${week}${userId}${a}`) - hash(`${week}${userId}${b}`));
   const tips = open.slice(0, 3).map((code) => ({
     code,
     artists: TIPS[code].map((name) => ({ name, url: `https://open.spotify.com/search/${encodeURIComponent(name)}` })),

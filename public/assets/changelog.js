@@ -19,7 +19,7 @@ window.SpotlfyNews = [
       {
         icon: '🧭',
         t: ['Neue Länder entdecken', 'Discover new countries', 'Découvrir de nouveaux pays', 'Descubre países nuevos', 'Scopri nuovi paesi', 'Upptäck nya länder', 'Opdag nye lande'],
-        d: ['Jeden Tag drei Tipps aus Ländern, aus denen du noch nichts gehört hast.', 'Every day, three tips from countries you haven’t listened to yet.', 'Chaque jour, trois idées de pays que tu n’as encore jamais écoutés.', 'Cada día, tres sugerencias de países que aún no has escuchado.', 'Ogni giorno tre consigli da paesi che non hai ancora ascoltato.', 'Varje dag tre tips från länder du inte har lyssnat på än.', 'Hver dag tre tips fra lande, du ikke har lyttet til endnu.'],
+        d: ['Jede Woche drei Tipps aus Ländern, aus denen du noch nichts gehört hast.', 'Every week, three tips from countries you haven’t listened to yet.', 'Chaque semaine, trois idées de pays que tu n’as encore jamais écoutés.', 'Cada semana, tres sugerencias de países que aún no has escuchado.', 'Ogni settimana tre consigli da paesi che non hai ancora ascoltato.', 'Varje vecka tre tips från länder du inte har lyssnat på än.', 'Hver uge tre tips fra lande, du ikke har lyttet til endnu.'],
         go: 'overview',
       },
     ],
