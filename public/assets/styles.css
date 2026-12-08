@@ -4197,3 +4197,48 @@ html.night-open, html.night-open body { overflow: hidden; }
 .night-opts button[aria-current='true'] { background: rgb(var(--nw)); color: #120c06; }
 .night-close { width: 100%; margin-top: 12px; background: transparent; }
 @media (prefers-reduced-motion: reduce) { .night-body { transition: opacity 1.2s; } }
+
+/* ---------------------------------------------------------------- Musik-Weltkarte */
+.wm-regions { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 2px 0 10px; padding-bottom: 2px; }
+.wm-regions::-webkit-scrollbar { display: none; }
+.wm-regions .chip-btn { flex: none; height: 30px; }
+.wm-map { border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.wm-map svg { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 440; touch-action: manipulation; }
+.wm-map path, .wm-map circle { stroke: var(--surface-2); stroke-width: 0.5; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill 0.25s var(--ease), fill-opacity 0.25s var(--ease); }
+.wm-map path:hover, .wm-map circle:hover { fill-opacity: 0.85; }
+.wm-l0 { fill: var(--surface-3); }
+.wm-l1, .wm-l2, .wm-l3, .wm-l4, .wm-l5 { fill: var(--accent); }
+.wm-l1 { fill-opacity: 0.28; } .wm-l2 { fill-opacity: 0.44; } .wm-l3 { fill-opacity: 0.62; } .wm-l4 { fill-opacity: 0.8; } .wm-l5 { fill-opacity: 1; }
+.wm-map .sel { stroke: var(--text); stroke-width: 1.6; }
+.wm-map .wm-dot { stroke: var(--surface-2); stroke-width: 1; }
+.wm-legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin: 6px 2px 0; font-size: 0.7rem; color: var(--text-3, var(--text-2)); }
+.wm-legend i { width: 16px; height: 8px; border-radius: 3px; background: var(--accent); }
+.wm-legend i.wm-l1 { opacity: 0.28; } .wm-legend i.wm-l2 { opacity: 0.44; } .wm-legend i.wm-l3 { opacity: 0.62; } .wm-legend i.wm-l4 { opacity: 0.8; }
+.wm-hint { margin: 8px 2px 0; }
+.wm-detail { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); animation: wm-in 0.25s var(--ease); }
+.wm-dh { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 1.02rem; }
+.wm-flag { font-size: 1.25em; line-height: 1; }
+.wm-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: middle; }
+.wm-artists { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; counter-reset: wm; }
+.wm-artists li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.88rem; counter-increment: wm; }
+.wm-artists li span::before { content: counter(wm) '. '; color: var(--text-2); }
+.wm-artists small { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wm-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wm-list button { width: 100%; display: grid; grid-template-columns: 18px 24px minmax(0, 1fr) 70px 44px; align-items: center; gap: 8px; padding: 6px 4px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 0.88rem; text-align: left; cursor: pointer; }
+.wm-list button:hover, .wm-list button[aria-current='true'] { background: var(--surface-2); }
+.wm-rank { color: var(--text-2); font-size: 0.75rem; text-align: right; font-variant-numeric: tabular-nums; }
+.wm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.wm-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.wm-list small { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wm-all { margin-top: 6px; }
+.wm-newline { margin: 10px 2px 0; }
+.wm-tips { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wm-tips h3 { margin: 0 0 8px; font-size: 0.9rem; }
+.wm-tip { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+.wm-tip .wm-flag { font-size: 1.5rem; }
+.wm-tip p { margin: 2px 0 0; font-size: 0.84rem; color: var(--text-2); }
+.wm-tip a { color: var(--text); text-decoration: none; border-bottom: 1px dotted var(--border-strong, var(--text-2)); }
+.wm-tip a:hover { color: var(--accent); }
+@keyframes wm-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .wm-detail { animation: none; } }

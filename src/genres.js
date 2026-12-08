@@ -119,7 +119,13 @@ async function mbFetch(url, attempt = 0) {
   return res.json();
 }
 
-/** Sucht den Künstler bei MusicBrainz und liefert {mbid, tags}. */
+// Herkunftsland: „country“ ist der ISO-Code; sonst das Gebiet, falls es selbst ein Land ist
+const countryOf = (a) => {
+  const c = a?.country || a?.area?.['iso-3166-1-codes']?.[0] || a?.['begin-area']?.['iso-3166-1-codes']?.[0] || null;
+  return /^[A-Z]{2}$/.test(c || '') && c !== 'XW' && c !== 'XE' ? c : null; // XW = weltweit, XE = Europa
+};
+
+/** Sucht den Künstler bei MusicBrainz und liefert {mbid, tags, country}. */
 export async function lookupArtist(name) {
   const q = encodeURIComponent(`artist:"${name.replace(/"/g, '')}"`);
   const data = await mbFetch(`${MB}/artist/?query=${q}&limit=5&fmt=json`);
@@ -130,8 +136,8 @@ export async function lookupArtist(name) {
     candidates.find((a) => norm(a.name) === want) ||
     candidates.find((a) => (a.aliases || []).some((al) => norm(al.name) === want)) ||
     null;
-  if (!best) return { mbid: null, tags: [] };
-  return { mbid: best.id, tags: (best.tags || []).map((t) => ({ name: t.name, count: t.count })) };
+  if (!best) return { mbid: null, tags: [], country: null };
+  return { mbid: best.id, tags: (best.tags || []).map((t) => ({ name: t.name, count: t.count })), country: countryOf(best) };
 }
 
 // ---------------------------------------------------------------- Hintergrund-Job
@@ -154,14 +160,15 @@ export async function classifyPendingArtists({ limit = 25 } = {}) {
   let unknown = 0;
   for (const r of rows) {
     try {
-      const { mbid, tags } = await lookupArtist(r.name);
+      const { mbid, tags, country } = await lookupArtist(r.name);
       const { main, styles } = classify(tags);
       await query(
-        `INSERT INTO artist_genres (name_key, artist_name, main_genre, styles, mbid, tags, checked_at)
-         VALUES ($1, $2, $3, $4, $5, $6, now())
+        `INSERT INTO artist_genres (name_key, artist_name, main_genre, styles, mbid, tags, country, country_at, checked_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
          ON CONFLICT (name_key) DO UPDATE SET artist_name = EXCLUDED.artist_name, main_genre = EXCLUDED.main_genre,
-           styles = EXCLUDED.styles, mbid = EXCLUDED.mbid, tags = EXCLUDED.tags, checked_at = now()`,
-        [r.key, r.name, main, styles, mbid, JSON.stringify(tags)],
+           styles = EXCLUDED.styles, mbid = EXCLUDED.mbid, tags = EXCLUDED.tags,
+           country = COALESCE(EXCLUDED.country, artist_genres.country), country_at = now(), checked_at = now()`,
+        [r.key, r.name, main, styles, mbid, JSON.stringify(tags), country],
       );
       if (main) classified++;
       else unknown++;
@@ -171,6 +178,33 @@ export async function classifyPendingArtists({ limit = 25 } = {}) {
     }
   }
   return { checked: rows.length, classified, unknown };
+}
+
+/** Musik-Weltkarte: Herkunftsland für schon eingeordnete Künstler nachtragen (meistgehörte zuerst).
+ *  Mit MusicBrainz-ID genügt eine direkte Abfrage; ohne ID wird erneut gesucht. */
+export async function fillArtistCountries({ limit = 15 } = {}) {
+  const { rows } = await query(
+    `SELECT g.name_key, g.artist_name, g.mbid
+       FROM artist_genres g
+       LEFT JOIN (
+         SELECT lower(t.artist_names[1]) AS k, count(*) AS n FROM plays p JOIN tracks t ON t.id = p.track_id
+          WHERE t.artist_names[1] IS NOT NULL GROUP BY 1) c ON c.k = g.name_key
+      WHERE g.country_at IS NULL
+      ORDER BY c.n DESC NULLS LAST LIMIT $1`,
+    [limit],
+  );
+  let found = 0;
+  for (const r of rows) {
+    try {
+      const country = r.mbid ? countryOf(await mbFetch(`${MB}/artist/${encodeURIComponent(r.mbid)}?fmt=json`)) : (await lookupArtist(r.artist_name)).country;
+      await query('UPDATE artist_genres SET country = $2, country_at = now() WHERE name_key = $1', [r.name_key, country]);
+      if (country) found++;
+    } catch (err) {
+      console.warn(`[weltkarte] ${r.artist_name}: ${err.message}`);
+      if (err.retry) break;
+    }
+  }
+  return { checked: rows.length, found };
 }
 
 /** Bestehende Zuordnungen nach einer Regel-Änderung neu berechnen (ohne neue Abfragen). */

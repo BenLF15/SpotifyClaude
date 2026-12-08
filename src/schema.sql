@@ -354,3 +354,7 @@ CREATE TABLE IF NOT EXISTS video_cache (
 
 -- Android-Widget wurde wieder entfernt: gespeicherte Geräte-Schlüssel löschen
 DROP TABLE IF EXISTS widget_tokens;
+
+-- Musik-Weltkarte: Herkunftsland je Künstler (ISO-3166-Code aus MusicBrainz); country_at = wann geprüft
+ALTER TABLE artist_genres ADD COLUMN IF NOT EXISTS country text;
+ALTER TABLE artist_genres ADD COLUMN IF NOT EXISTS country_at timestamptz;

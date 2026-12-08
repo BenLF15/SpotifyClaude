@@ -6,7 +6,7 @@
 import { config } from './config.js';
 import { query } from './db.js';
 import { enrichMetadata, runCron } from './sync.js';
-import { classifyPendingArtists } from './genres.js';
+import { classifyPendingArtists, fillArtistCountries } from './genres.js';
 import { pushJob } from './push.js';
 
 const running = new Map();
@@ -102,6 +102,11 @@ async function tick() {
     // Eigene Genre-Einordnung: pro Minute bis zu 20 neue Künstler (MusicBrainz: 1 Anfrage/s)
     const g = await classifyPendingArtists({ limit: 20 });
     if (g.checked) console.log(`[genres] ${g.checked} Künstler geprüft, ${g.classified} eingeordnet`);
+    // Musik-Weltkarte: Herkunftsländer nachtragen, solange noch Zeit in dieser Minute ist
+    if (g.checked < 10) {
+      const c = await fillArtistCountries({ limit: 20 - g.checked });
+      if (c.checked) console.log(`[weltkarte] ${c.checked} Künstler geprüft, ${c.found} mit Land`);
+    }
   } catch (err) {
     console.error('[genres] Fehler:', err.message);
   } finally {

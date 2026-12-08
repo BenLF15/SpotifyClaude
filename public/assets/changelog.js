@@ -7,6 +7,24 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08n',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🗺️',
+        t: ['Musik-Weltkarte', 'Music world map', 'Carte musicale du monde', 'Mapa musical del mundo', 'Mappa musicale del mondo', 'Musikvärldskarta', 'Musikverdenskort'],
+        d: ['Auf der Startseite siehst du jetzt, aus welchen Ländern deine Künstler kommen. Tippe auf ein Land für die Künstler von dort.', 'The home page now shows which countries your artists come from. Tap a country to see its artists.', 'La page d’accueil montre désormais de quels pays viennent tes artistes. Touche un pays pour voir ses artistes.', 'La página de inicio muestra ahora de qué países vienen tus artistas. Toca un país para ver sus artistas.', 'La home ora mostra da quali paesi vengono i tuoi artisti. Tocca un paese per vederne gli artisti.', 'Startsidan visar nu vilka länder dina artister kommer från. Tryck på ett land för att se artisterna.', 'Forsiden viser nu, hvilke lande dine kunstnere kommer fra. Tryk på et land for at se kunstnerne.'],
+        go: 'overview',
+      },
+      {
+        icon: '🧭',
+        t: ['Neue Länder entdecken', 'Discover new countries', 'Découvrir de nouveaux pays', 'Descubre países nuevos', 'Scopri nuovi paesi', 'Upptäck nya länder', 'Opdag nye lande'],
+        d: ['Jeden Tag drei Tipps aus Ländern, aus denen du noch nichts gehört hast.', 'Every day, three tips from countries you haven’t listened to yet.', 'Chaque jour, trois idées de pays que tu n’as encore jamais écoutés.', 'Cada día, tres sugerencias de países que aún no has escuchado.', 'Ogni giorno tre consigli da paesi che non hai ancora ascoltato.', 'Varje dag tre tips från länder du inte har lyssnat på än.', 'Hver dag tre tips fra lande, du ikke har lyttet til endnu.'],
+        go: 'overview',
+      },
+    ],
+  },
+  {
     id: '2026-12-08m',
     date: '2026-12-08',
     items: [
