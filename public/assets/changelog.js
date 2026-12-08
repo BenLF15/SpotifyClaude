@@ -7,6 +7,22 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08a',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🌈',
+        t: ['Stage: immer neu, passend zum Cover', 'Stage: always new, matched to the cover', 'Scène : toujours nouvelle, assortie à la pochette', 'Escenario: siempre nuevo, a juego con la portada', 'Palco: sempre nuovo, in tinta con la copertina', 'Scenen: alltid ny, efter omslaget', 'Scenen: altid ny, efter coveret'],
+        d: ['Der Hintergrund ist jetzt das fließende Albumcover, darüber wechseln Animationen passend zu Song und Künstler – nie zweimal gleich. Feste Szenen gibt es weiter zur Auswahl.', 'The backdrop is now the flowing album cover, with animations that suit the song and artist – never the same twice. Fixed scenes are still there to pick.', 'Le fond est désormais la pochette en mouvement, avec des animations selon le titre et l’artiste – jamais deux fois pareilles. Les scènes fixes restent au choix.', 'El fondo es ahora la portada en movimiento, con animaciones según la canción y el artista, nunca iguales. Las escenas fijas siguen disponibles.', 'Lo sfondo ora è la copertina in movimento, con animazioni adatte a brano e artista – mai uguali. Le scene fisse restano selezionabili.', 'Bakgrunden är nu det flytande omslaget, med animationer efter låt och artist – aldrig likadana. Fasta scener finns kvar att välja.', 'Baggrunden er nu det flydende cover med animationer efter sang og kunstner – aldrig ens. Faste scener kan stadig vælges.'],
+      },
+      {
+        icon: '🔤',
+        t: ['Song immer sichtbar', 'Song always visible', 'Titre toujours visible', 'Canción siempre visible', 'Brano sempre visibile', 'Låten syns alltid', 'Sangen ses altid'],
+        d: ['Titel und Interpret stehen jetzt bei jedem Song zuverlässig in der Mitte.', 'Title and artist now reliably show in the centre for every song.', 'Titre et artiste s’affichent désormais toujours au centre.', 'Título y artista aparecen ahora siempre en el centro.', 'Titolo e artista ora compaiono sempre al centro.', 'Titel och artist visas nu alltid i mitten.', 'Titel og kunstner vises nu altid i midten.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-07p',
     date: '2026-12-07',
     items: [
