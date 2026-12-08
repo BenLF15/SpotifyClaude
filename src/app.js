@@ -723,7 +723,7 @@ api.get('/now-playing', wrap(async (req, res) => {
 }));
 api.get('/player/queue', wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(await features.playerQueue(req.sid));
+  res.json(await features.playerQueue(req.sid, { withPrev: req.query.prev === '1' }));
 }));
 // Wiedergabe steuern: next | previous | play | pause
 api.post('/player/:action', wrap(async (req, res) => {

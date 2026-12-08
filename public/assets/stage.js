@@ -900,16 +900,20 @@
   // Sofortiges Skippen: Den nächsten Song aus der Warteschlange kennen wir schon (inkl. Cover-Farben),
   // die Stage springt beim Tippen direkt dorthin. Spotify bekommt den Befehl parallel; meldet „currently-playing“
   // kurz danach noch den alten Song, wird das ignoriert (pending), bis der Wechsel ankommt.
+  // Für sofortiges Zurück: die zuletzt gezeigten Songs (mit Cover) und – falls noch keiner gemerkt ist –
+  // der zuletzt gehörte Song laut Spotify.
   let upNext = null; let pending = null; const upTry = { key: '', n: 0, at: 0 };
+  let hist = []; let curEntry = null; let prevGuess = null;
   async function loadUpNext(id) {
     upNext = null;
     if (ctlOff) return;
     if (upTry.key !== id) { upTry.key = id; upTry.n = 0; }
     upTry.n++; upTry.at = performance.now();
     try {
-      const r = await (await fetch('/api/player/queue', { credentials: 'same-origin', cache: 'no-store' })).json();
-      if (st.key !== id || !r?.next || (r.current && r.current !== id)) return;
-      upNext = { ...r.next, cover: loadCover(r.next.track.image) }; // Cover schon vorladen
+      const r = await (await fetch(`/api/player/queue${hist.length ? '' : '?prev=1'}`, { credentials: 'same-origin', cache: 'no-store' })).json();
+      if (st.key !== id || (r.current && r.current !== id)) return;
+      if (r.prev && !hist.length) prevGuess = { ...r.prev, cover: loadCover(r.prev.track.image) };
+      if (r.next) upNext = { ...r.next, cover: loadCover(r.next.track.image) }; // Cover schon vorladen
     } catch { /* ohne Vorschau: normal nachfragen */ }
   }
   function fastPolls() { [250, 700, 1300, 2200].forEach((ms) => setTimeout(() => { if (isOpen) poll(true); }, ms)); }
@@ -918,7 +922,7 @@
     if (action === 'toggle') action = st.playing ? 'pause' : 'play';
     ctlBusy = true; wake(); setTimeout(() => { ctlBusy = false; }, 400);
     const now = performance.now();
-    const undo = { np, progress: st.progress, stamp: st.stamp, playing: st.playing };
+    const undo = { np, progress: st.progress, stamp: st.stamp, playing: st.playing, hist: hist.slice(), prevGuess, upNext };
     // 1) Oberfläche sofort umstellen
     if (action === 'play' || action === 'pause') {
       const was = st.playing;
@@ -933,6 +937,13 @@
     } else if (action === 'previous' && progressMs(now) > 3500) {
       // Spotify springt hier an den Songanfang
       st.progress = 0; st.stamp = now; np = { ...np, progress_ms: 0 }; syncVideo(st.playing, 99999); updateUI(now); opts.onData?.(np);
+    } else if (action === 'previous' && (hist.length || prevGuess)) {
+      // Kurz nach Songbeginn geht Spotify zum vorherigen Song – den kennen wir schon
+      const pv = hist.pop() || prevGuess; const left = curEntry; const from = st.key; prevGuess = null;
+      const d = { playing: true, is_playing: true, progress_ms: 0, duration_ms: pv.duration_ms, track: pv.track, timesPlayed: pv.timesPlayed };
+      onData(d, false, pv.cover, 'back'); opts.onData?.(d);
+      if (left) upNext = left; // danach wäre wieder der verlassene Song dran
+      pending = { from, until: now + 6000 };
     }
     // 2) Befehl an Spotify
     try {
@@ -943,8 +954,9 @@
     } catch (e) {
       // zurückdrehen und den echten Stand holen
       pending = null;
-      if (undo.np?.track && st.key !== undo.np.track.id) onData(undo.np);
+      if (undo.np?.track && st.key !== undo.np.track.id) onData(undo.np, false, null, 'back');
       else { np = undo.np; st.progress = undo.progress; st.stamp = undo.stamp; st.playing = undo.playing; renderPlay(); setStatusLive(); }
+      hist = undo.hist; prevGuess = undo.prevGuess; upNext = undo.upNext;
       schedule(300);
       const key = e?.key;
       showMsg(I.D[`err.${key}`] ? t(`err.${key}`) : t('err.playerFailed'));
@@ -1001,7 +1013,8 @@
     else setStatus(`${np.track.name} – ${np.track.artists}`, true);
   }
 
-  function onData(d, first = false, coverP = null) {
+  // mode 'back': Zurück-Sprung – der verlassene Song kommt nicht in den Verlauf
+  function onData(d, first = false, coverP = null, mode = '') {
     np = d;
     const now = performance.now();
     if (!d?.playing) {
@@ -1026,14 +1039,18 @@
       setColors(pr.colors); st.bpm = pr.bpm; st.eT = pr.energy;
       G.bias = pr.bias; G.hint = pr.hint; G.first = pr.first; genReset(pr.colors);
       updateUI(now);
-      (coverP || loadCover(tr.image)).then((cv2) => {
+      const cover = coverP || loadCover(tr.image);
+      if (mode !== 'back' && curEntry && curEntry.track.id !== tr.id && hist[hist.length - 1]?.track.id !== curEntry.track.id) { hist.push(curEntry); if (hist.length > 30) hist.shift(); }
+      curEntry = { duration_ms: d.duration_ms, timesPlayed: d.timesPlayed, track: tr, cover };
+      if (hist.length) prevGuess = null;
+      cover.then((cv2) => {
         if (!cv2 || st.key !== tr.id) return;
         if (cv2.colors) setColors(cv2.colors);
         if (st.auto) snapshot();
         G.art = cv2.art;
       });
       loadVideo(tr);
-      loadUpNext(tr.id);
+      if (mode === 'back') { upTry.key = tr.id; upTry.n = 2; upTry.at = now; } else loadUpNext(tr.id);
     } else {
       syncVideo(wasPlaying, expected);
       // Warteschlange war noch nicht bereit (z. B. direkt nach einem Skip) → bis zu 3× nachladen

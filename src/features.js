@@ -935,33 +935,39 @@ export async function playerControl(userId, action) {
   return { ok: true };
 }
 
-// Nächster Song in der Warteschlange – die Oberfläche zeigt ihn beim Skippen sofort an,
-// noch bevor Spotify den Wechsel bei „currently-playing“ meldet.
-export async function playerQueue(userId) {
-  if (missingScopes(await userScope(userId), QUEUE_SCOPES).length) return { next: null, needsReauth: true };
+// Nächster Song in der Warteschlange (und auf Wunsch der zuletzt gehörte) – die Oberfläche zeigt ihn beim
+// Skippen sofort an, noch bevor Spotify den Wechsel bei „currently-playing“ meldet.
+async function playerTrack(userId, it) {
+  const [{ rows }, { rows: gr }] = await Promise.all([
+    query('SELECT count(*) AS n FROM plays WHERE user_id = $1 AND track_id = $2', [userId, it.id]),
+    query('SELECT main_genre, styles FROM artist_genres WHERE name_key = lower($1)', [it.artists?.[0]?.name || '']),
+  ]);
+  return {
+    duration_ms: it.duration_ms || 0,
+    timesPlayed: rows[0].n,
+    track: {
+      id: it.id, name: it.name, artists: (it.artists || []).map((a) => a.name).join(', '), album: it.album?.name || null,
+      image: bestImage(it.album?.images), url: it.external_urls?.spotify || `https://open.spotify.com/track/${it.id}`,
+      genre: gr[0]?.main_genre || null, styles: (gr[0]?.styles || []).slice(0, 6),
+    },
+  };
+}
+
+export async function playerQueue(userId, { withPrev = false } = {}) {
+  if (missingScopes(await userScope(userId), QUEUE_SCOPES).length) return { next: null, prev: null, needsReauth: true };
   try {
-    const r = await spotifyGet(userId, '/me/player/queue', { retries: 1 });
-    const it = (r?.queue || []).find((x) => x?.id && (x.type === 'track' || !x.type));
-    if (!it) return { current: r?.currently_playing?.id || null, next: null };
-    const [{ rows }, { rows: gr }] = await Promise.all([
-      query('SELECT count(*) AS n FROM plays WHERE user_id = $1 AND track_id = $2', [userId, it.id]),
-      query('SELECT main_genre, styles FROM artist_genres WHERE name_key = lower($1)', [it.artists?.[0]?.name || '']),
+    const [r, rp] = await Promise.all([
+      spotifyGet(userId, '/me/player/queue', { retries: 1 }),
+      withPrev ? spotifyGet(userId, '/me/player/recently-played?limit=3', { retries: 1 }).catch(() => null) : null,
     ]);
-    return {
-      current: r?.currently_playing?.id || null,
-      next: {
-        duration_ms: it.duration_ms || 0,
-        timesPlayed: rows[0].n,
-        track: {
-          id: it.id, name: it.name, artists: (it.artists || []).map((a) => a.name).join(', '), album: it.album?.name || null,
-          image: bestImage(it.album?.images), url: it.external_urls?.spotify || `https://open.spotify.com/track/${it.id}`,
-          genre: gr[0]?.main_genre || null, styles: (gr[0]?.styles || []).slice(0, 6),
-        },
-      },
-    };
+    const current = r?.currently_playing?.id || null;
+    const it = (r?.queue || []).find((x) => x?.id && (x.type === 'track' || !x.type));
+    const pv = (rp?.items || []).map((x) => x.track).find((x) => x?.id && x.id !== current);
+    const [next, prev] = await Promise.all([it ? playerTrack(userId, it) : null, pv ? playerTrack(userId, pv) : null]);
+    return { current, next, prev };
   } catch (err) {
     if (err.code === 'AUTH_EXPIRED') throw err;
-    return { next: null };
+    return { next: null, prev: null };
   }
 }
 
