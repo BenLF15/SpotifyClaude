@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08h',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '📱',
+        t: ['Android-Widget', 'Android widget', 'Widget Android', 'Widget de Android', 'Widget Android', 'Android-widget', 'Android-widget'],
+        d: ['„Läuft gerade“ mit Cover und ⏮ ⏯ ⏭ auf dem Startbildschirm, in 2×2, 4×1, 4×2 und 4×3. App im Profil laden und koppeln.', '“Now playing” with cover and ⏮ ⏯ ⏭ on your home screen, in 2×2, 4×1, 4×2 and 4×3. Get the app in your profile and pair it.', '« En cours » avec pochette et ⏮ ⏯ ⏭ sur l’écran d’accueil, en 2×2, 4×1, 4×2 et 4×3. Télécharge l’app dans ton profil et associe-la.', '«Reproduciendo» con portada y ⏮ ⏯ ⏭ en la pantalla de inicio, en 2×2, 4×1, 4×2 y 4×3. Descarga la app en tu perfil y vincúlala.', '«In riproduzione» con copertina e ⏮ ⏯ ⏭ nella schermata Home, in 2×2, 4×1, 4×2 e 4×3. Scarica l’app dal profilo e associala.', '”Spelas nu” med omslag och ⏮ ⏯ ⏭ på hemskärmen, i 2×2, 4×1, 4×2 och 4×3. Hämta appen i din profil och koppla den.', '”Afspilles nu” med cover og ⏮ ⏯ ⏭ på hjemmeskærmen, i 2×2, 4×1, 4×2 og 4×3. Hent appen i din profil, og forbind den.'],
+        go: 'profile',
+      },
+    ],
+  },
+  {
     id: '2026-12-08g',
     date: '2026-12-08',
     items: [

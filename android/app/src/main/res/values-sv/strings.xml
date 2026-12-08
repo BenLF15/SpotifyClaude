@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small">Spelas nu · 2×2</string>
+    <string name="widget_strip">Spelas nu · 4×1</string>
+    <string name="widget_wide">Spelas nu · 4×2</string>
+    <string name="widget_large">Spelas nu · 4×3</string>
+    <string name="widget_desc">Den aktuella Spotify-låten med omslag och ⏮ ⏯ ⏭. Tryck för att öppna scenen.</string>
+    <string name="preview_title">Spelas nu</string>
+    <string name="nothing">Inget spelas just nu</string>
+    <string name="tap_to_pair">Tryck för att koppla till Spotlfy</string>
+    <string name="err_unpaired">Kopplingen har upphört – koppla igen</string>
+    <string name="err_reauth">Anslut Spotify igen i Spotlfy</string>
+    <string name="err_premium">Spotify tillåter styrning bara med Premium</string>
+    <string name="err_nodevice">Ingen aktiv Spotify-enhet</string>
+    <string name="err_busy">För många kommandon – vänta lite</string>
+    <string name="err_failed">Spotify svarade inte</string>
+    <string name="err_offline">Offline</string>
+    <string name="cd_prev">Föregående</string>
+    <string name="cd_next">Nästa</string>
+    <string name="cd_play">Spela</string>
+    <string name="cd_pause">Paus</string>
+    <string name="cd_refresh">Uppdatera</string>
+    <string name="setup_intro">Visar din aktuella Spotify-låt från Spotlfy på hemskärmen, med ⏮ ⏯ ⏭. Koppla genom att öppna Spotlfy på den här telefonen → Inställningar → ”Android-widget” → ”Koppla widget”. Eller ange server och kod här.</string>
+    <string name="server">Server (t.ex. https://…)</string>
+    <string name="code">Kod</string>
+    <string name="connect">Koppla</string>
+    <string name="connecting">Kontrollerar …</string>
+    <string name="paired_with">Kopplad till %1$s</string>
+    <string name="not_paired">Inte kopplad än</string>
+    <string name="paired_ok">Kopplad! Lägg nu till widgeten.</string>
+    <string name="add_widget">Lägg till widget på hemskärmen</string>
+    <string name="pick_size">Välj storlek</string>
+    <string name="pin_unsupported">Din startskärm kan inte lägga till widgets från appen. Tryck länge på hemskärmen → Widgets → Spotlfy Widget.</string>
+    <string name="open_web">Öppna Spotlfy</string>
+    <string name="unpair">Koppla från</string>
+    <string name="err_https">Serveradressen måste börja med https://</string>
+    <string name="err_code">Koden är ofullständig – den börjar med slw_</string>
+    <string name="err_pair">Kopplingen misslyckades: %1$s</string>
+    <string name="confirm_pair">Koppla widgeten till %1$s?</string>
+    <string name="cancel">Avbryt</string>
+    <string name="last_error">Senaste problem: %1$s</string>
+</resources>

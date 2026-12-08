@@ -2308,7 +2308,7 @@
     state.trends = null;
     state.ranking = null;
     history.days = [];
-    const jobs = [loadDashboard(), loadFriends(), loadRecords(), loadOnThisDay(), loadConcerts()];
+    const jobs = [loadDashboard(), loadFriends(), loadRecords(), loadOnThisDay(), loadConcerts(), loadWidget()];
     if (state.panel === 'history') jobs.push(loadHistory(true));
     if (state.panel === 'trends') jobs.push(loadTrends(), loadRanking());
     await Promise.all(jobs);
@@ -4483,8 +4483,62 @@
     document.querySelector('form[action="/logout"]')?.addEventListener('submit', () => navigator.serviceWorker?.controller?.postMessage({ type: 'clear-private' }));
   }
   function openDeepLink(open) {
+    if (open === 'stage') { openStage(); return; }
     if (open === 'records') { openRecordsTab('shop'); return; }
     if (PANELS.includes(open)) { showPanel(open); window.scrollTo({ top: 0, behavior: 'auto' }); }
+  }
+
+  // ================================================================ Android-Widget koppeln
+  const wg = { token: null, apk: '' };
+  async function loadWidget() {
+    const box = $('#widget-settings');
+    if (!box || !state.spotify) return;
+    box.hidden = false;
+    try {
+      const d = await api('/api/widget-devices');
+      wg.apk = d.apk || ''; $('#widget-apk').href = wg.apk;
+      renderWidgetDevices(d.items || []);
+    } catch { /* offline */ }
+  }
+  function renderWidgetDevices(items) {
+    const ul = $('#widget-devices'); ul.textContent = '';
+    for (const it of items) {
+      const li = document.createElement('li');
+      const used = it.last_used_at ? t('widget.lastUsed', { date: dateFmtYear.format(new Date(it.last_used_at)) }) : t('widget.never');
+      li.innerHTML = `<span aria-hidden="true">📱</span><div><b>${esc(it.label || 'Android')}</b><small>${esc(t('widget.paired', { date: dateFmtYear.format(new Date(it.created_at)) }))} · ${esc(used)}</small></div>`;
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn btn-ghost btn-sm'; bt.textContent = t('widget.remove');
+      bt.onclick = async () => {
+        try { await api(`/api/widget-devices/${it.id}`, { method: 'DELETE' }); toast(t('widget.removed')); loadWidget(); } catch (err) { toast(errMsg(err), true); }
+      };
+      li.append(bt); ul.append(li);
+    }
+  }
+  // Android: Intent-Link öffnet die Widget-App; ist sie nicht installiert, geht es direkt zum APK-Download
+  const widgetLink = (token) => {
+    const q = `pair?u=${encodeURIComponent(location.origin)}&t=${encodeURIComponent(token)}`;
+    if (!/Android/.test(navigator.userAgent)) return `spotlfy://${q}`;
+    const fb = wg.apk ? `S.browser_fallback_url=${encodeURIComponent(wg.apk)};` : '';
+    return `intent://${q}#Intent;scheme=spotlfy;package=de.spotlfy.widget;${fb}end`;
+  };
+  async function pairWidget() {
+    try {
+      const m = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/.exec(navigator.userAgent);
+      const label = m && !/^wv$|^K$/.test(m[1]) ? m[1] : 'Android';
+      const { token } = await postJSON('/api/widget-devices', { label });
+      wg.token = token;
+      $('#widget-server').value = location.origin; $('#widget-token').value = token;
+      $('#widget-open').href = widgetLink(token);
+      $('#widget-code').hidden = false;
+      loadWidget();
+      // Auf dem Android-Handy direkt an die Widget-App übergeben
+      if (/Android/.test(navigator.userAgent)) location.href = widgetLink(token);
+    } catch (err) { toast(errMsg(err), true); }
+  }
+  function bindWidget() {
+    $('#widget-pair')?.addEventListener('click', pairWidget);
+    $('#widget-copy')?.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(wg.token || ''); toast(t('widget.copied')); } catch { $('#widget-token').select(); }
+    });
   }
 
   // ================================================================ Konzert-Tipps
@@ -6358,6 +6412,7 @@
     bindConcerts();
     bindPush();
     loadPush();
+    bindWidget();
     offline.render();
     bindOffscreenPause();
     bindAutoHideTopbar();

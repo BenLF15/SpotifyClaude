@@ -242,6 +242,7 @@ Typisch sind die Cover nach einem Import so in 1–2 Minuten da statt nach ~10 M
 | `OPERATOR_EMAIL` | für öffentliche Nutzung | Kontakt-E-Mail |
 | `OPERATOR_PHONE` | – | Telefon (optional) |
 | `HOSTING_PROVIDER` / `DATABASE_PROVIDER` | – | Angaben in der Datenschutzerklärung überschreiben (Standard: Render bzw. automatisch aus `DATABASE_URL`) |
+| `WIDGET_APK_URL` | – | Download-Link der Android-Widget-App (Standard: Release `widget-latest` dieses Repos) |
 | `PGSSL` | – | `true`/`false` erzwingt TLS für Postgres (sonst automatisch: an für externe Hosts wie Neon/Supabase) |
 
 ## Nach dem Update: einmal Spotify neu verbinden
@@ -327,6 +328,15 @@ Für CD-Singles gibt es eigene Sammler-Belohnungen (1 / 10 / 25 / 50 / 100 CDs).
 | 🎵 Song des Tages: ein alter Favorit (≥ 3 Plays, seit 30 Tagen nicht gehört) heute erneut hören | 1 Silber pro Tag (wird beim Sync erkannt) |
 
 Bereits erreichte Meilensteine werden beim ersten Öffnen nachträglich gutgeschrieben; wöchentliche und monatliche Belohnungen zählen ab dann.
+
+## Android-Widget
+
+Unter `android/` liegt eine kleine Begleit-App (Kotlin, Jetpack Glance) mit einem Homescreen-Widget „Läuft gerade“: Cover, Titel, Interpret und ⏮ ⏯ ⏭, Hintergrund aus den weichgezeichneten Cover-Farben wie auf der Stage. In der Widget-Auswahl gibt es vier Startgrößen (2×2, 4×1, 4×2, 4×3); jedes Widget lässt sich frei skalieren, das Layout passt sich der echten Größe an (2×1 nur Cover + ⏯, 4×3 mit Fortschrittsbalken). Tippen auf Cover oder Titel öffnet Spotlfy direkt in der Now Playing Stage (`/?open=stage`).
+
+- **Bauen:** GitHub Actions (`.github/workflows/android-widget.yml`) baut bei jeder Änderung unter `android/` eine APK und legt sie als Release `widget-latest` ab (`spotlfy-widget.apk`); die Web-App verlinkt sie im Profil. Lokal: Android Studio öffnen → Ordner `android/` → Run. Signiert wird mit einem im Actions-Cache gehaltenen Debug-Schlüssel; für einen festen eigenen Schlüssel die Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` anlegen (Wechsel des Schlüssels erfordert einmal Deinstallieren).
+- **Koppeln:** Profil → „Android-Widget“ → „Widget koppeln“ erzeugt einen Geräte-Code (`slw_…`, nur als SHA-256-Hash in `widget_tokens` gespeichert, max. 5 Geräte je Konto). Auf dem Android-Handy öffnet ein Intent-Link direkt die App (nicht installiert → APK-Download); die App fragt vor dem Übernehmen nach. Alternativ Server und Code in der App eintippen. „Entfernen“ macht den Code sofort ungültig.
+- **API:** `GET /api/widget/now` (aktueller und nächster Song) und `POST /api/widget/player/next|previous|play|pause`, angemeldet mit `Authorization: Bearer <Code>`; der Code gilt für nichts anderes, max. 40 Abrufe pro Minute.
+- **Aktualisierung:** WorkManager alle 15 Minuten, während Musik läuft kurz nach Songende (höchstens alle 90 s) und nach jedem Tipp. ⏭ zeigt den vorgeladenen nächsten Song sofort, ⏯ schaltet sofort um; verspätete alte Stände von Spotify werden ignoriert, Fehler (kein Gerät, Premium nötig …) stehen klein im Widget.
 
 ## Datenschutz
 

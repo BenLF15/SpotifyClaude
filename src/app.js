@@ -20,6 +20,7 @@ import * as preview from './preview.js';
 import * as concerts from './concerts.js';
 import * as push from './push.js';
 import { videoFor } from './videos.js';
+import * as widget from './widget.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -275,6 +276,48 @@ app.post('/logout', (_req, res) => {
   res.redirect('/login');
 });
 
+// ---------------------------------------------------------------- Android-Widget (Geräte-Schlüssel statt Cookie)
+
+const wrap = (fn) => (req, res) =>
+  fn(req, res).catch((err) => {
+    if (err instanceof users.UserError) return res.status(err.status).json({ error: err.message, key: err.key });
+    console.error('[api]', req.path, err);
+    res.status(err.code === 'AUTH_EXPIRED' ? 409 : 500).json({ error: err.message, code: err.code });
+  });
+const widgetApi = express.Router();
+const widgetHits = new Map();
+widgetApi.use(async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '');
+    const accountId = m ? await widget.accountForToken(m[1]) : null;
+    const account = accountId ? await users.getAccount(accountId) : null;
+    if (!account) return res.status(401).json({ error: 'unauthorized', key: 'widgetUnpaired' });
+    if (!account.spotify_user_id) return res.status(409).json({ error: 'Bitte verbinde zuerst dein Spotify-Konto.', key: 'notConnected' });
+    // Bremse: höchstens 40 Abrufe pro Minute und Konto
+    const now = Date.now(); const h = widgetHits.get(account.id);
+    if (!h || now - h.since > 60_000) widgetHits.set(account.id, { since: now, n: 1 });
+    else if (++h.n > 40) return res.status(429).json({ error: 'Zu viele Anfragen.', key: 'playerBusy' });
+    if (widgetHits.size > 10_000) widgetHits.clear();
+    req.account = account; req.sid = account.spotify_user_id;
+    return next();
+  } catch (err) { return next(err); }
+});
+const wTrack = (t) => (t ? { id: t.id, name: t.name, artists: t.artists, image: t.image } : null);
+// Aktueller Song (+ nächster aus der Warteschlange, damit das Widget beim Skippen sofort umschalten kann)
+widgetApi.get('/now', wrap(async (req, res) => {
+  const d = await features.nowPlaying(req.sid, req.query.fresh === '1' ? 1500 : 5000);
+  const q = d.playing ? await features.playerQueue(req.sid).catch(() => null) : null;
+  res.json({
+    playing: Boolean(d.playing), is_playing: Boolean(d.is_playing), needsReauth: Boolean(d.needsReauth),
+    progress_ms: d.progress_ms || 0, duration_ms: d.duration_ms || 0, track: wTrack(d.track),
+    next: q?.next ? { ...wTrack(q.next.track), duration_ms: q.next.duration_ms } : null,
+    at: Date.now(),
+  });
+}));
+widgetApi.post('/player/:action', wrap(async (req, res) => res.json(await features.playerControl(req.sid, String(req.params.action)))));
+app.use('/api/widget', widgetApi);
+
 // ---------------------------------------------------------------- Geschützter Bereich
 
 app.use(requireAuth);
@@ -327,12 +370,6 @@ app.get('/avatar/:id', async (req, res) => {
 });
 
 const api = express.Router();
-const wrap = (fn) => (req, res) =>
-  fn(req, res).catch((err) => {
-    if (err instanceof users.UserError) return res.status(err.status).json({ error: err.message, key: err.key });
-    console.error('[api]', req.path, err);
-    res.status(err.code === 'AUTH_EXPIRED' ? 409 : 500).json({ error: err.message, code: err.code });
-  });
 const rangeDays = (req) => stats.RANGE_DAYS[req.query.range] ?? 30;
 
 api.get(
@@ -692,6 +729,18 @@ api.get('/stage/video', wrap(async (req, res) => {
 }));
 api.get('/playlists', wrap(async (req, res) => res.json({ playlists: await features.myPlaylists(req.account, { fresh: req.query.fresh === '1' }) })));
 api.get('/playlists/:id/tracks', wrap(async (req, res) => res.json({ tracks: await features.playlistTracks(req.account, req.params.id) })));
+// Android-Widget koppeln: neuer Geräte-Schlüssel (einmalig im Klartext), Liste und Entfernen
+api.get('/widget-devices', wrap(async (req, res) => res.json({ items: await widget.devices(req.account.id), apk: widget.APK_URL })));
+api.post('/widget-devices', express.json({ limit: '1kb' }), wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ token: await widget.pair(req.account.id, req.body?.label) });
+}));
+api.delete('/widget-devices/:id', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id)) throw new users.UserError('Nicht gefunden.', 404, 'notFound');
+  await widget.unpair(req.account.id, id);
+  res.json({ ok: true });
+}));
 api.get('/push', wrap(async (req, res) => res.json({ publicKey: await push.publicKey(), prefs: await push.prefs(req.account.id) })));
 api.post('/push/subscribe', express.json({ limit: '4kb' }), wrap(async (req, res) => {
   try { await push.subscribe(req.account.id, req.body?.subscription); } catch (err) { if (err.status === 400) return res.status(400).json({ error: err.message }); throw err; }
