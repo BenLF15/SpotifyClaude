@@ -4591,7 +4591,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208s').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208t').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
       if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
@@ -4693,49 +4693,41 @@
   const adv = { state: null, result: null, busy: false, opening: 0 };
   const ADV_ORDER = [7, 18, 2, 23, 11, 5, 14, 20, 1, 9, 16, 24, 3, 12, 22, 6, 19, 10, 15, 4, 21, 13, 8, 17];
   const ADV_ICON = { minutes: '⏱️', topArtist: '🎤', firstSong: '🌅', topHour: '🕰️', bestDay: '📅', artists: '👥', lastDec: '🎄', topCountry: '🗺️', nightOwl: '🦉', topSongYear: '🏆', weekday: '📆', repeat: '🔁', albums: '💿', earlyBird: '🐦', discovery: '🧭', bestMonth: '📈', december: '❄️', fallback: '✨' };
-  // Glöckchen: im Browser erzeugt (Web Audio, keine Dateien). Leise Glöckchen im Hintergrund, solange der Kalender offen
-  // ist, beim Öffnen eines Geschenks ein heller Akkord mit Schlittenglocken. Startet erst nach einer Berührung (Autoplay-Regeln)
-  // und lässt sich im Kalender stumm schalten (gemerkt). Läuft eine Hörprobe, pausieren die Glöckchen.
+  // Glöckchen: echte Aufnahme von Schlittenglocken (CC0, Wikimedia Commons). Im Hintergrund klingen leise, zufällige
+  // Ausschnitte, beim Öffnen eines Geschenks das volle Geläut. Startet erst nach einer Berührung (Autoplay-Regeln),
+  // lässt sich im Kalender stumm schalten (gemerkt) und pausiert, solange eine Hörprobe läuft.
   const advSound = {
-    ctx: null, out: null, noise: null, timer: 0, want: false, on: store.get('advent-sound') !== 'off',
+    ctx: null, out: null, buf: {}, timer: 0, want: false, touched: false, on: store.get('advent-sound') !== 'off',
     init() {
       if (this.ctx) return this.ctx;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       const ctx = new AC();
-      const out = ctx.createGain(); out.gain.value = 0.55;
-      const delay = ctx.createDelay(1); delay.delayTime.value = 0.29;
-      const fb = ctx.createGain(); fb.gain.value = 0.3;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
-      const wet = ctx.createGain(); wet.gain.value = 0.35;
+      const out = ctx.createGain(); out.gain.value = 1;
+      const delay = ctx.createDelay(1); delay.delayTime.value = 0.23;
+      const fb = ctx.createGain(); fb.gain.value = 0.25;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
+      const wet = ctx.createGain(); wet.gain.value = 0.18;
       out.connect(ctx.destination); out.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(wet); wet.connect(ctx.destination);
-      const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.12), ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
-      Object.assign(this, { ctx, out, noise: buf });
+      Object.assign(this, { ctx, out });
+      this.wait = {};
+      for (const k of ['bells', 'open']) {
+        this.wait[k] = fetch(`/assets/sounds/adv-${k}.mp3?v=1`).then((r) => r.arrayBuffer())
+          .then((ab) => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)))
+          .then((b) => { this.buf[k] = b; }).catch(() => {});
+      }
       return ctx;
     },
-    bell(f, at, vol) {
-      const { ctx, out } = this;
-      [[1, 1], [2, 0.42], [3.01, 0.26], [4.13, 0.14], [5.43, 0.08]].forEach(([r, a], i) => {
-        const o = ctx.createOscillator(); const g = ctx.createGain();
-        o.type = 'sine'; o.frequency.value = f * r;
-        const dur = 2.2 / (1 + i * 0.7);
-        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * a, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-        o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + 0.05);
-      });
-    },
-    sleigh(at, vol, n = 6) {
-      const { ctx, out } = this;
-      for (let i = 0; i < n; i++) {
-        const t0 = at + i * 0.07 + Math.random() * 0.02;
-        const src = ctx.createBufferSource(); src.buffer = this.noise;
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 6500 + Math.random() * 2500; bp.Q.value = 2.5;
-        const g = ctx.createGain();
-        const v = vol * (i % 2 ? 0.6 : 1);
-        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
-        src.connect(bp); bp.connect(g); g.connect(out); src.start(t0); src.stop(t0 + 0.1);
-      }
+    play(name, { vol = 1, offset = 0, dur = 0, fade = 0.04, rate = 1, at = 0 } = {}) {
+      const { ctx, out } = this; const b = this.buf[name];
+      if (!ctx || !b) return;
+      const t0 = Math.max(ctx.currentTime + 0.02, at);
+      const len = Math.min(dur || b.duration - offset, b.duration - offset) / rate;
+      const src = ctx.createBufferSource(); src.buffer = b; src.playbackRate.value = rate;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + fade);
+      g.gain.setValueAtTime(vol, Math.max(t0 + fade, t0 + len - fade * 2)); g.gain.linearRampToValueAtTime(0, t0 + len);
+      src.connect(g); g.connect(out); src.start(t0, offset, len * rate); src.stop(t0 + len + 0.05);
     },
     busy() { return document.hidden || (recPlayer.el && !recPlayer.el.paused && String(recPlayer.key || '').startsWith('track:')); },
     ready() {
@@ -4748,26 +4740,24 @@
     start() {
       this.want = true;
       if (!this.on || this.timer) return;
-      const notes = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093];
       const tick = () => {
-        const ctx = this.ready();
-        if (ctx && !this.busy()) {
-          const at = ctx.currentTime + 0.05;
-          this.bell(notes[Math.floor(Math.random() * notes.length)], at, 0.05 + Math.random() * 0.03);
-          if (Math.random() < 0.45) this.bell(notes[Math.floor(Math.random() * notes.length)], at + 0.22 + Math.random() * 0.2, 0.035);
-          if (Math.random() < 0.22) this.sleigh(at + 0.1, 0.035, 5);
+        const ctx = this.ready(); const b = this.buf.bells;
+        if (ctx && b && !this.busy()) {
+          // leiser, zufälliger Ausschnitt – klingt wie ein Schlitten in der Ferne
+          const dur = 1.6 + Math.random() * 1.8;
+          this.play('bells', { vol: 0.16 + Math.random() * 0.1, offset: Math.random() * (b.duration - dur), dur, fade: 0.45, rate: 0.93 + Math.random() * 0.1 });
         }
-        this.timer = setTimeout(tick, 1700 + Math.random() * 2300);
+        this.timer = setTimeout(tick, 2600 + Math.random() * 3800);
       };
-      this.timer = setTimeout(tick, 300);
+      this.timer = setTimeout(tick, 400);
     },
     stop() { this.want = false; clearTimeout(this.timer); this.timer = 0; this.ctx?.suspend?.().catch(() => {}); },
     chime() {
-      const ctx = this.ready();
-      if (!ctx) return;
-      const at = ctx.currentTime + 0.03;
-      [1568, 1975.5, 2349.3, 3136].forEach((f, i) => this.bell(f, at + i * 0.09, 0.12));
-      this.sleigh(at + 0.05, 0.1, 9);
+      if (!this.ready()) return;
+      const go = () => this.play('open', { vol: 0.85, fade: 0.01 });
+      if (this.buf.open) { go(); return; }
+      const t0 = Date.now(); // Datei lädt noch (erste Berührung) → kurz warten, sonst auslassen
+      this.wait?.open?.then(() => { if (Date.now() - t0 < 1500) go(); });
     },
     toggle() {
       this.on = !this.on;

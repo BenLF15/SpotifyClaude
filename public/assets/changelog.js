@@ -7,6 +7,29 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08s',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🔔',
+        t: ['Echte Schlittenglocken', 'Real sleigh bells', 'De vrais grelots', 'Cascabeles de verdad', 'Veri sonagli', 'Riktiga bjällror', 'Ægte kanebjælder'],
+        d: ['Im Adventskalender klingen jetzt echte Glocken statt Pieptönen.', 'The advent calendar now plays real bells instead of beeps.', 'Le calendrier de l’Avent joue maintenant de vrais grelots au lieu de bips.', 'El calendario de Adviento suena ahora con cascabeles reales en lugar de pitidos.', 'Il calendario dell’Avvento ora suona con veri sonagli invece dei bip.', 'Adventskalendern spelar nu riktiga bjällror i stället för pip.', 'Julekalenderen spiller nu ægte bjælder i stedet for bip.'],
+        go: 'overview',
+      },
+      {
+        icon: '🫧',
+        t: ['Glas-Hintergrund nach Jahreszeit', 'Seasonal glass background', 'Fond verre de saison', 'Fondo de cristal según la estación', 'Sfondo vetro stagionale', 'Glasbakgrund efter årstid', 'Glasbaggrund efter årstid'],
+        d: ['Bei Liquid Glass wechseln die Farben im Hintergrund jeden Monat – im Dezember weihnachtlich, im Sommer sonnig.', 'With Liquid Glass the background colours change every month – festive in December, sunny in summer.', 'Avec Liquid Glass, les couleurs du fond changent chaque mois – festives en décembre, ensoleillées en été.', 'Con Liquid Glass, los colores del fondo cambian cada mes: navideños en diciembre, soleados en verano.', 'Con Liquid Glass i colori di sfondo cambiano ogni mese – natalizi a dicembre, solari d’estate.', 'Med Liquid Glass byter bakgrundsfärgerna varje månad – juliga i december, soliga på sommaren.', 'Med Liquid Glass skifter baggrundsfarverne hver måned – julede i december, solrige om sommeren.'],
+        go: 'profile',
+      },
+      {
+        icon: '📱',
+        t: ['Schönerer Startbildschirm', 'Nicer splash screen', 'Écran de démarrage plus joli', 'Pantalla de inicio más bonita', 'Schermata iniziale più bella', 'Snyggare startskärm', 'Pænere startskærm'],
+        d: ['Das Logo erscheint beim Öffnen ohne Kasten auf dem ganzen Bildschirm.', 'The logo now appears without a box on the full screen when opening.', 'Le logo s’affiche désormais sans cadre sur tout l’écran à l’ouverture.', 'Al abrir, el logo aparece sin recuadro en toda la pantalla.', 'All’apertura il logo appare senza riquadro su tutto lo schermo.', 'Logotypen visas nu utan ruta över hela skärmen vid start.', 'Logoet vises nu uden kasse på hele skærmen ved åbning.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08r',
     date: '2026-12-08',
     items: [

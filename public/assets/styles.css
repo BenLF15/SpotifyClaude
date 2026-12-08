@@ -2360,10 +2360,10 @@ mark { background: rgba(var(--accent-rgb), 0.25); color: inherit; border-radius:
 :root[data-glass='1'] body::before {
   content: ''; position: fixed; inset: -20vmax; z-index: -2; pointer-events: none;
   background:
-    radial-gradient(30vmax 30vmax at 18% 22%, rgba(var(--accent-rgb), var(--glass-blob, 0.55)), transparent 70%),
-    radial-gradient(32vmax 32vmax at 85% 35%, rgba(70, 130, 255, calc(var(--glass-blob, 0.55) * 0.8)), transparent 70%),
-    radial-gradient(28vmax 28vmax at 72% 85%, rgba(255, 90, 160, calc(var(--glass-blob, 0.55) * 0.6)), transparent 70%),
-    radial-gradient(26vmax 26vmax at 22% 75%, rgba(150, 110, 255, calc(var(--glass-blob, 0.55) * 0.7)), transparent 70%);
+    radial-gradient(30vmax 30vmax at 18% 22%, rgba(var(--gb1, var(--accent-rgb)), var(--glass-blob, 0.55)), transparent 70%),
+    radial-gradient(32vmax 32vmax at 85% 35%, rgba(var(--gb2, 70, 130, 255), calc(var(--glass-blob, 0.55) * 0.8)), transparent 70%),
+    radial-gradient(28vmax 28vmax at 72% 85%, rgba(var(--gb3, 255, 90, 160), calc(var(--glass-blob, 0.55) * 0.6)), transparent 70%),
+    radial-gradient(26vmax 26vmax at 22% 75%, rgba(var(--gb4, 150, 110, 255), calc(var(--glass-blob, 0.55) * 0.7)), transparent 70%);
   filter: saturate(140%);
   animation: glass-drift 40s ease-in-out infinite alternate;
 }
