@@ -7,14 +7,13 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
-    id: '2026-12-08j',
+    id: '2026-12-08k',
     date: '2026-12-08',
     items: [
       {
-        icon: '⚡',
-        t: ['Widget reagiert sofort', 'Widget reacts instantly', 'Le widget réagit tout de suite', 'El widget responde al instante', 'Il widget risponde subito', 'Widgeten svarar direkt', 'Widgetten reagerer med det samme'],
-        d: ['⏮ ⏯ ⏭ im Android-Widget schalten jetzt ohne Wartezeit um. Neue Widget-App im Profil laden und über die alte installieren.', '⏮ ⏯ ⏭ in the Android widget now switch without delay. Get the new widget app in your profile and install it over the old one.', '⏮ ⏯ ⏭ du widget Android basculent désormais sans attendre. Télécharge la nouvelle app dans ton profil et installe-la par-dessus.', '⏮ ⏯ ⏭ en el widget de Android cambian ya sin espera. Descarga la nueva app en tu perfil e instálala encima de la anterior.', '⏮ ⏯ ⏭ nel widget Android ora cambiano senza attese. Scarica la nuova app dal profilo e installala sopra la vecchia.', '⏮ ⏯ ⏭ i Android-widgeten växlar nu utan väntan. Hämta den nya appen i din profil och installera över den gamla.', '⏮ ⏯ ⏭ i Android-widgetten skifter nu uden ventetid. Hent den nye app i din profil, og installér den oven på den gamle.'],
-        go: 'profile',
+        icon: '🧹',
+        t: ['Android-Widget entfernt', 'Android widget removed', 'Widget Android retiré', 'Widget de Android eliminado', 'Widget Android rimosso', 'Android-widgeten borttagen', 'Android-widgetten fjernet'],
+        d: ['Das Android-Widget gibt es nicht mehr; gekoppelte Geräte wurden gelöscht. Die Widget-App kannst du deinstallieren.', 'The Android widget is gone; paired devices were deleted. You can uninstall the widget app.', 'Le widget Android n’existe plus ; les appareils associés ont été supprimés. Tu peux désinstaller l’app.', 'El widget de Android ya no existe; los dispositivos vinculados se han borrado. Puedes desinstalar la app.', 'Il widget Android non c’è più; i dispositivi associati sono stati eliminati. Puoi disinstallare l’app.', 'Android-widgeten finns inte längre; kopplade enheter har raderats. Du kan avinstallera appen.', 'Android-widgetten findes ikke længere; forbundne enheder er slettet. Du kan afinstallere appen.'],
       },
     ],
   },
@@ -26,18 +25,6 @@ window.SpotlfyNews = [
         icon: '🖥️',
         t: ['Stage ohne Vollbild-Hinweis', 'Stage without full-screen notice', 'Scène sans avis plein écran', 'Escenario sin aviso de pantalla completa', 'Palco senza avviso schermo intero', 'Scenen utan helskärmsmeddelande', 'Scenen uden fuldskærmsbesked'],
         d: ['Auf dem Handy öffnet die Stage nicht mehr automatisch im Vollbild – damit entfällt Chromes Hinweis. Vollbild geht weiter per Knopf.', 'On phones the stage no longer opens in full screen automatically, so Chrome’s notice is gone. Full screen still works via the button.', 'Sur téléphone, la scène ne s’ouvre plus automatiquement en plein écran, donc plus d’avis de Chrome. Le bouton plein écran reste disponible.', 'En el móvil el escenario ya no se abre a pantalla completa automáticamente, así que desaparece el aviso de Chrome. El botón sigue funcionando.', 'Sul telefono il palco non si apre più a schermo intero da solo, quindi niente avviso di Chrome. Lo schermo intero resta disponibile col pulsante.', 'På mobilen öppnas scenen inte längre automatiskt i helskärm, så Chromes meddelande försvinner. Helskärm finns kvar via knappen.', 'På mobilen åbner scenen ikke længere automatisk i fuld skærm, så Chromes besked forsvinder. Fuld skærm virker stadig via knappen.'],
-      },
-    ],
-  },
-  {
-    id: '2026-12-08h',
-    date: '2026-12-08',
-    items: [
-      {
-        icon: '📱',
-        t: ['Android-Widget', 'Android widget', 'Widget Android', 'Widget de Android', 'Widget Android', 'Android-widget', 'Android-widget'],
-        d: ['„Läuft gerade“ mit Cover und ⏮ ⏯ ⏭ auf dem Startbildschirm, in 2×2, 4×1, 4×2 und 4×3. App im Profil laden und koppeln.', '“Now playing” with cover and ⏮ ⏯ ⏭ on your home screen, in 2×2, 4×1, 4×2 and 4×3. Get the app in your profile and pair it.', '« En cours » avec pochette et ⏮ ⏯ ⏭ sur l’écran d’accueil, en 2×2, 4×1, 4×2 et 4×3. Télécharge l’app dans ton profil et associe-la.', '«Reproduciendo» con portada y ⏮ ⏯ ⏭ en la pantalla de inicio, en 2×2, 4×1, 4×2 y 4×3. Descarga la app en tu perfil y vincúlala.', '«In riproduzione» con copertina e ⏮ ⏯ ⏭ nella schermata Home, in 2×2, 4×1, 4×2 e 4×3. Scarica l’app dal profilo e associala.', '”Spelas nu” med omslag och ⏮ ⏯ ⏭ på hemskärmen, i 2×2, 4×1, 4×2 och 4×3. Hämta appen i din profil och koppla den.', '”Afspilles nu” med cover og ⏮ ⏯ ⏭ på hjemmeskærmen, i 2×2, 4×1, 4×2 og 4×3. Hent appen i din profil, og forbind den.'],
-        go: 'profile',
       },
     ],
   },

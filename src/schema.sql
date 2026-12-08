@@ -352,13 +352,5 @@ CREATE TABLE IF NOT EXISTS video_cache (
   checked_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Android-Widget: Geräte-Schlüssel je Konto (nur der SHA-256-Hash wird gespeichert)
-CREATE TABLE IF NOT EXISTS widget_tokens (
-  id           bigserial PRIMARY KEY,
-  account_id   bigint NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-  token_hash   text NOT NULL UNIQUE,
-  label        text,
-  created_at   timestamptz NOT NULL DEFAULT now(),
-  last_used_at timestamptz
-);
-CREATE INDEX IF NOT EXISTS widget_tokens_account_idx ON widget_tokens (account_id);
+-- Android-Widget wurde wieder entfernt: gespeicherte Geräte-Schlüssel löschen
+DROP TABLE IF EXISTS widget_tokens;
