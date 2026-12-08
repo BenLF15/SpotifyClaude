@@ -4562,11 +4562,14 @@
     otd.loading = true;
     try { otd.data = await api('/api/onthisday'); renderOnThisDay(); } catch { /* egal */ } finally { otd.loading = false; }
   }
+  // Nur am Wechseltag (montags) auf der Startseite, an den übrigen Tagen der Woche oben im Verlauf
   function renderOnThisDay() {
-    const el = $('#otd-card');
-    if (!el) return;
+    const home = $('#otd-card'); const hist = $('#otd-history');
     const d = otd.data;
-    if (!d?.track) { el.hidden = true; return; }
+    for (const x of [home, hist]) if (x) x.hidden = true;
+    if (!d?.track) return;
+    const el = d.isToday ? home : hist;
+    if (!el) return;
     const x = d.track;
     const when = longDate.format(parseDay(d.day));
     const sub = d.week ? t(d.yearsAgo === 1 ? 'otd.weekOne' : 'otd.week', { n: d.yearsAgo, d: when }) : t(d.yearsAgo === 1 ? 'otd.subOne' : 'otd.sub', { n: d.yearsAgo, d: when });
@@ -4591,7 +4594,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208t').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208u').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
       if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }

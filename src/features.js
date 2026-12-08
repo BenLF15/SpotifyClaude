@@ -1055,7 +1055,8 @@ export async function friendCollection(account, friendId) {
 // ================================================================ Heute vor einem Jahr
 /** Was am heutigen Kalendertag in früheren Jahren lief (bis zu 5 Jahre zurück): Minuten + Top-Songs. */
 /** „Heute vor einem Jahr“: genau ein Song – der meistgehörte am Montag dieser Woche vor einem Jahr.
- *  Wechselt nur einmal pro Woche (montags). Gab es an dem Tag nichts, zählt die ganze Woche damals;
+ *  Wechselt nur einmal pro Woche (montags); `isToday` = heute ist der Wechseltag (nur dann auf der Startseite,
+ *  sonst im Verlauf). Gab es an dem Tag nichts, zählt die ganze Woche damals;
  *  sonst wird ein Jahr weiter zurückgegangen (bis 5 Jahre). */
 export async function onThisDay(userId) {
   const today = todayLocal();
@@ -1076,7 +1077,7 @@ export async function onThisDay(userId) {
           GROUP BY t.id ORDER BY count(*) DESC, sum(pl.ms_played) DESC, t.id LIMIT 1`,
         [TZ(), userId, iso(day), span],
       );
-      if (rows[0]) return { day: iso(day), week: span === 7, yearsAgo: ago, nextChange: nextMonday, track: rows[0] };
+      if (rows[0]) return { day: iso(day), week: span === 7, yearsAgo: ago, nextChange: nextMonday, isToday: iso(monday) === today, track: rows[0] };
     }
   }
   return { day: null, track: null, nextChange: nextMonday };

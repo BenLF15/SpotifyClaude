@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08t',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🕰️',
+        t: ['„Heute vor einem Jahr“ im Verlauf', '“On this day” in history', '« Ce jour-là » dans l’historique', '«Tal día como hoy» en el historial', '«Accadde oggi» nella cronologia', '”Den här dagen” i historiken', '”På denne dag” i historikken'],
+        d: ['Der Song steht nur am Wechseltag (montags) auf der Startseite, danach findest du ihn oben im Verlauf.', 'The song shows on the home page only on the day it changes (Monday); after that you’ll find it at the top of your history.', 'Le titre n’apparaît sur l’accueil que le jour où il change (lundi) ; ensuite, il est en haut de l’historique.', 'La canción solo aparece en el inicio el día que cambia (lunes); después la encontrarás arriba en el historial.', 'Il brano compare in home solo il giorno in cui cambia (lunedì); poi lo trovi in cima alla cronologia.', 'Låten visas på startsidan bara den dag den byts (måndag); sedan hittar du den överst i historiken.', 'Sangen vises kun på forsiden den dag, den skifter (mandag); derefter finder du den øverst i historikken.'],
+        go: 'history',
+      },
+    ],
+  },
+  {
     id: '2026-12-08s',
     date: '2026-12-08',
     items: [
