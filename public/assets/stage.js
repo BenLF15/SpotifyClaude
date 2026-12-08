@@ -897,30 +897,58 @@
     const m = $('msg'); m.textContent = txt; m.hidden = false;
     clearTimeout(msgT); msgT = setTimeout(() => { m.hidden = true; }, 4000);
   }
+  // Sofortiges Skippen: Den nächsten Song aus der Warteschlange kennen wir schon (inkl. Cover-Farben),
+  // die Stage springt beim Tippen direkt dorthin. Spotify bekommt den Befehl parallel; meldet „currently-playing“
+  // kurz danach noch den alten Song, wird das ignoriert (pending), bis der Wechsel ankommt.
+  let upNext = null; let pending = null; const upTry = { key: '', n: 0, at: 0 };
+  async function loadUpNext(id) {
+    upNext = null;
+    if (ctlOff) return;
+    if (upTry.key !== id) { upTry.key = id; upTry.n = 0; }
+    upTry.n++; upTry.at = performance.now();
+    try {
+      const r = await (await fetch('/api/player/queue', { credentials: 'same-origin', cache: 'no-store' })).json();
+      if (st.key !== id || !r?.next || (r.current && r.current !== id)) return;
+      upNext = { ...r.next, cover: loadCover(r.next.track.image) }; // Cover schon vorladen
+    } catch { /* ohne Vorschau: normal nachfragen */ }
+  }
+  function fastPolls() { [250, 700, 1300, 2200].forEach((ms) => setTimeout(() => { if (isOpen) poll(true); }, ms)); }
   async function control(action) {
     if (ctlBusy || ctlOff || !np?.playing) return;
     if (action === 'toggle') action = st.playing ? 'pause' : 'play';
-    ctlBusy = true; wake();
+    ctlBusy = true; wake(); setTimeout(() => { ctlBusy = false; }, 400);
+    const now = performance.now();
+    const undo = { np, progress: st.progress, stamp: st.stamp, playing: st.playing };
+    // 1) Oberfläche sofort umstellen
+    if (action === 'play' || action === 'pause') {
+      const was = st.playing;
+      st.progress = progressMs(now); st.stamp = now; st.playing = action === 'play'; np = { ...np, is_playing: st.playing };
+      syncVideo(was, st.progress); renderPlay(); setStatusLive(); opts.onData?.(np);
+      pending = { want: st.playing, until: now + 5000 };
+    } else if (action === 'next' && upNext) {
+      const nx = upNext; const from = st.key; upNext = null;
+      const d = { playing: true, is_playing: true, progress_ms: 0, duration_ms: nx.duration_ms, track: nx.track, timesPlayed: nx.timesPlayed };
+      onData(d, false, nx.cover); opts.onData?.(d);
+      pending = { from, until: now + 6000 };
+    } else if (action === 'previous' && progressMs(now) > 3500) {
+      // Spotify springt hier an den Songanfang
+      st.progress = 0; st.stamp = now; np = { ...np, progress_ms: 0 }; syncVideo(st.playing, 99999); updateUI(now); opts.onData?.(np);
+    }
+    // 2) Befehl an Spotify
     try {
       const res = await fetch(`/api/player/${action}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw d;
-      if (action === 'play' || action === 'pause') {
-        // sofort umschalten, die nächste Abfrage bestätigt es
-        const now = performance.now(); const was = st.playing;
-        st.progress = progressMs(now); st.stamp = now; st.playing = action === 'play'; np.is_playing = st.playing;
-        syncVideo(was, st.progress); renderPlay(); setStatusLive();
-        schedule(900);
-      } else {
-        // Spotify braucht einen Moment, bis der neue Song gemeldet wird – zweimal kurz nachfragen
-        schedule(400); setTimeout(() => { if (isOpen) schedule(0); }, 1600);
-      }
+      if (action === 'play' || action === 'pause') schedule(1200); else fastPolls();
     } catch (e) {
+      // zurückdrehen und den echten Stand holen
+      pending = null;
+      if (undo.np?.track && st.key !== undo.np.track.id) onData(undo.np);
+      else { np = undo.np; st.progress = undo.progress; st.stamp = undo.stamp; st.playing = undo.playing; renderPlay(); setStatusLive(); }
+      schedule(300);
       const key = e?.key;
       showMsg(I.D[`err.${key}`] ? t(`err.${key}`) : t('err.playerFailed'));
       if (key === 'playerPremium') { ctlOff = true; renderPlay(); }
-    } finally {
-      setTimeout(() => { ctlBusy = false; }, 350);
     }
   }
 
@@ -934,17 +962,24 @@
     return left < 8000 ? Math.max(900, left + 600) : 3500;
   }
   let fails = 0;
-  async function poll() {
+  // quick = zusätzliche Abfrage nach einem Befehl (ändert den normalen Takt nicht)
+  async function poll(quick = false) {
     if (!isOpen || document.hidden) return;
     try {
       const res = await fetch('/api/now-playing?fresh=1', { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       const d = await res.json();
       fails = 0;
+      if (pending) {
+        const stale = d?.playing && (pending.from ? d.track?.id === pending.from : d.is_playing !== pending.want);
+        if (performance.now() < pending.until && stale) { if (!quick) schedule(600); return; }
+        pending = null;
+      }
       onData(d);
       opts.onData?.(d);
-      schedule(nextDelay());
+      if (!quick) schedule(nextDelay());
     } catch {
+      if (quick) return;
       fails++;
       setStatus(t('stage.offline'), false);
       schedule(Math.min(15000, 3000 * fails));
@@ -966,7 +1001,7 @@
     else setStatus(`${np.track.name} – ${np.track.artists}`, true);
   }
 
-  function onData(d, first = false) {
+  function onData(d, first = false, coverP = null) {
     np = d;
     const now = performance.now();
     if (!d?.playing) {
@@ -991,14 +1026,19 @@
       setColors(pr.colors); st.bpm = pr.bpm; st.eT = pr.energy;
       G.bias = pr.bias; G.hint = pr.hint; G.first = pr.first; genReset(pr.colors);
       updateUI(now);
-      loadCover(tr.image).then((cv2) => {
+      (coverP || loadCover(tr.image)).then((cv2) => {
         if (!cv2 || st.key !== tr.id) return;
         if (cv2.colors) setColors(cv2.colors);
         if (st.auto) snapshot();
         G.art = cv2.art;
       });
       loadVideo(tr);
-    } else syncVideo(wasPlaying, expected);
+      loadUpNext(tr.id);
+    } else {
+      syncVideo(wasPlaying, expected);
+      // Warteschlange war noch nicht bereit (z. B. direkt nach einem Skip) → bis zu 3× nachladen
+      if (!upNext && !pending && upTry.n < 3 && now - upTry.at > 1500) loadUpNext(tr.id);
+    }
     setStatusLive();
     renderPlay();
   }

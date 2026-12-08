@@ -120,9 +120,32 @@ export function spotifyPost(userId, pathOrUrl, body, opts = {}) {
   return spotifyRequest(userId, 'POST', pathOrUrl, body, { retries: 2, ...opts });
 }
 
-/** Befehl ohne Antwortinhalt (PUT/POST), z. B. Wiedergabe steuern – nur ein Versuch, damit nichts doppelt ausgelöst wird. */
-export function spotifySend(userId, method, pathOrUrl) {
-  return spotifyRequest(userId, method, pathOrUrl, undefined, { retries: 1, maxWait: 5 });
+/** Steuerbefehl (PUT/POST), z. B. nächster Song. Schnell und ohne Wiederholung (sonst würde doppelt geskippt):
+ *  jede 2xx-Antwort gilt als Erfolg – Spotify schickt hier teils Text statt JSON. Nur bei 401 einmal mit neuem Token. */
+export async function spotifySend(userId, method, pathOrUrl) {
+  const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${API}${pathOrUrl}`;
+  let token = await getAccessToken(userId);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    let res;
+    try {
+      res = await fetch(url, { method, headers: { Authorization: `Bearer ${token}` }, body: '', signal: ctl.signal });
+    } catch (e) {
+      const err = new Error(`Spotify nicht erreichbar: ${e.message}`);
+      err.status = 504;
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (res.ok) { await res.text().catch(() => ''); return null; }
+    if (res.status === 401 && attempt === 0) { token = await getAccessToken(userId, { force: true }); continue; }
+    const text = await res.text().catch(() => '');
+    const err = new Error(`Spotify ${res.status} für ${url}: ${text.slice(0, 200)}`);
+    err.status = res.status;
+    throw err;
+  }
+  return null;
 }
 
 async function spotifyRequest(userId, method, pathOrUrl, body, { retries = 4, maxWait = 120 } = {}) {

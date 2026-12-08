@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08c',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '⚡',
+        t: ['Skippen ohne Warten', 'Skip without waiting', 'Passer sans attendre', 'Saltar sin esperar', 'Saltare senza attese', 'Hoppa över utan väntan', 'Spring over uden ventetid'],
+        d: ['Der nächste Song erscheint sofort beim Tippen, Pause reagiert direkt. Dafür Spotify einmal neu verbinden.', 'The next song appears the moment you tap, pause reacts instantly. Reconnect Spotify once for this.', 'Le titre suivant s’affiche dès que tu touches, la pause réagit tout de suite. Reconnecte Spotify une fois.', 'La siguiente canción aparece al instante y la pausa responde enseguida. Vuelve a conectar Spotify una vez.', 'Il brano successivo appare subito al tocco, la pausa risponde all’istante. Ricollega Spotify una volta.', 'Nästa låt syns direkt när du trycker, paus reagerar genast. Anslut Spotify igen en gång.', 'Næste sang vises med det samme, pause reagerer straks. Forbind Spotify igen én gang.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08b',
     date: '2026-12-08',
     items: [

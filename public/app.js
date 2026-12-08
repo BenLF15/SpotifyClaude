@@ -2616,12 +2616,32 @@
     if (!state.spotify || state.spotify.auth_expired || document.visibilityState !== 'visible') return;
     np.lastPoll = Date.now();
     try {
-      np.data = await api('/api/now-playing');
+      const d = await api('/api/now-playing');
+      // Nach einem Skip meldet Spotify kurz noch den alten Song – den ignorieren
+      if (np.pending) {
+        const stale = d?.playing && (np.pending.from ? d.track?.id === np.pending.from : d.is_playing !== np.pending.want);
+        if (Date.now() < np.pending.until && stale) return;
+        np.pending = null;
+      }
+      np.data = d;
       np.fetchedAt = Date.now();
+      if (d?.playing && !np.next && np.nextFor !== d.track.id) { np.nextFor = d.track.id; loadNpNext(d.track.id); }
     } catch {
+      if (np.pending) return;
       np.data = null;
     }
     renderNowPlaying();
+  }
+  // Nächsten Song der Warteschlange vorab holen, damit ⏭ sofort umschaltet
+  async function loadNpNext(id) {
+    np.next = null;
+    if (np.ctlOff) return;
+    try {
+      const r = await api('/api/player/queue');
+      if (np.data?.track?.id !== id || !r?.next || (r.current && r.current !== id)) return;
+      np.next = r.next;
+      if (r.next.track.image) { const im = new Image(); im.src = r.next.track.image; }
+    } catch { /* egal */ }
   }
 
   function renderNowPlaying() {
@@ -2650,6 +2670,7 @@
       el.classList.remove('np-in');
       void el.offsetWidth;
       el.classList.add('np-in');
+      loadNpNext(tr.id);
     }
     el.classList.toggle('paused', !d.is_playing);
     const tg = $('[data-np=toggle]', el);
@@ -2674,19 +2695,26 @@
     const d = np.data;
     if (np.ctlBusy || !d?.playing) return;
     if (action === 'toggle') action = d.is_playing ? 'pause' : 'play';
-    np.ctlBusy = true;
+    np.ctlBusy = true; setTimeout(() => { np.ctlBusy = false; }, 400);
+    const undo = { data: d, fetchedAt: np.fetchedAt };
+    // sofort umschalten, Spotify bekommt den Befehl parallel
+    if (action === 'play' || action === 'pause') {
+      np.data = { ...d, progress_ms: Math.min(d.duration_ms, d.progress_ms + (d.is_playing ? Date.now() - np.fetchedAt : 0)), is_playing: action === 'play' };
+      np.fetchedAt = Date.now(); renderNowPlaying();
+      np.pending = { want: action === 'play', until: Date.now() + 5000 };
+    } else if (action === 'next' && np.next) {
+      np.pending = { from: d.track.id, until: Date.now() + 6000 };
+      np.data = { playing: true, is_playing: true, progress_ms: 0, duration_ms: np.next.duration_ms, track: np.next.track, timesPlayed: np.next.timesPlayed };
+      np.fetchedAt = Date.now(); np.next = null; renderNowPlaying();
+    }
     try {
       await api(`/api/player/${action}`, { method: 'POST' });
-      if (action === 'play' || action === 'pause') {
-        d.progress_ms = Math.min(d.duration_ms, d.progress_ms + (d.is_playing ? Date.now() - np.fetchedAt : 0)); np.fetchedAt = Date.now();
-        d.is_playing = action === 'play'; renderNowPlaying();
-      }
-      setTimeout(pollNowPlaying, 500); setTimeout(pollNowPlaying, 1700);
+      [300, 900, 1800].forEach((ms) => setTimeout(pollNowPlaying, ms));
     } catch (err) {
+      np.pending = null; np.data = undo.data; np.fetchedAt = undo.fetchedAt; renderNowPlaying();
+      setTimeout(pollNowPlaying, 300);
       toast(err.key && I.D[`err.${err.key}`] ? t(`err.${err.key}`) : t('err.playerFailed'), true);
       if (err.key === 'playerPremium') { np.ctlOff = true; const c = $('#now-playing .np-ctl'); if (c) c.hidden = true; }
-    } finally {
-      setTimeout(() => { np.ctlBusy = false; }, 350);
     }
   }
 

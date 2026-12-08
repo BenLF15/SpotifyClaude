@@ -795,13 +795,14 @@ export const NOW_PLAYING_SCOPES = ['user-read-currently-playing'];
 export const PLAYLIST_READ_SCOPES = ['playlist-read-private'];
 export const LIBRARY_SCOPES = ['user-library-read']; // „Lieblingssongs“
 export const CONTROL_SCOPES = ['user-modify-playback-state']; // Weiter/Zurück/Pause
+export const QUEUE_SCOPES = ['user-read-playback-state']; // nächster Song (Warteschlange) für sofortiges Skippen
 
 async function userScope(userId) {
   const { rows } = await query('SELECT scope FROM users WHERE id = $1', [userId]);
   return rows[0]?.scope || '';
 }
 
-export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES, ...PLAYLIST_READ_SCOPES, ...LIBRARY_SCOPES, ...CONTROL_SCOPES]);
+export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES, ...PLAYLIST_READ_SCOPES, ...LIBRARY_SCOPES, ...CONTROL_SCOPES, ...QUEUE_SCOPES]);
 
 // Spotify hat im Feb. 2026 Pfade umbenannt – neue Pfade zuerst, alte als Rückfall.
 async function postWithFallback(userId, paths, body) {
@@ -932,6 +933,36 @@ export async function playerControl(userId, action) {
   }
   nowCache.delete(userId); // nächste Abfrage zeigt sofort den neuen Stand
   return { ok: true };
+}
+
+// Nächster Song in der Warteschlange – die Oberfläche zeigt ihn beim Skippen sofort an,
+// noch bevor Spotify den Wechsel bei „currently-playing“ meldet.
+export async function playerQueue(userId) {
+  if (missingScopes(await userScope(userId), QUEUE_SCOPES).length) return { next: null, needsReauth: true };
+  try {
+    const r = await spotifyGet(userId, '/me/player/queue', { retries: 1 });
+    const it = (r?.queue || []).find((x) => x?.id && (x.type === 'track' || !x.type));
+    if (!it) return { current: r?.currently_playing?.id || null, next: null };
+    const [{ rows }, { rows: gr }] = await Promise.all([
+      query('SELECT count(*) AS n FROM plays WHERE user_id = $1 AND track_id = $2', [userId, it.id]),
+      query('SELECT main_genre, styles FROM artist_genres WHERE name_key = lower($1)', [it.artists?.[0]?.name || '']),
+    ]);
+    return {
+      current: r?.currently_playing?.id || null,
+      next: {
+        duration_ms: it.duration_ms || 0,
+        timesPlayed: rows[0].n,
+        track: {
+          id: it.id, name: it.name, artists: (it.artists || []).map((a) => a.name).join(', '), album: it.album?.name || null,
+          image: bestImage(it.album?.images), url: it.external_urls?.spotify || `https://open.spotify.com/track/${it.id}`,
+          genre: gr[0]?.main_genre || null, styles: (gr[0]?.styles || []).slice(0, 6),
+        },
+      },
+    };
+  } catch (err) {
+    if (err.code === 'AUTH_EXPIRED') throw err;
+    return { next: null };
+  }
 }
 
 // ================================================================ Datenexport (DSGVO Art. 15/20)

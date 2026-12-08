@@ -721,6 +721,10 @@ api.get('/now-playing', wrap(async (req, res) => {
   // fresh=1: die Now Playing Stage fragt alle paar Sekunden und braucht aktuelle Daten
   res.json(await features.nowPlaying(req.sid, req.query.fresh === '1' ? 1500 : 10_000));
 }));
+api.get('/player/queue', wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await features.playerQueue(req.sid));
+}));
 // Wiedergabe steuern: next | previous | play | pause
 api.post('/player/:action', wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
