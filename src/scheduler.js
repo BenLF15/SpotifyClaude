@@ -94,6 +94,12 @@ async function tick() {
     console.error('[scheduler] Fehler:', err.message);
   }
   try {
+    // Datensparsamkeit: Login-Protokoll (Zeit + Browser) nur 90 Tage aufbewahren
+    await query("DELETE FROM login_events WHERE at < now() - interval '90 days'");
+  } catch (err) {
+    console.error('[logins] Fehler:', err.message);
+  }
+  try {
     await pushJob(); // Benachrichtigungen (Serie in Gefahr, Tagesangebot, Rückblick)
   } catch (err) {
     console.error('[push] Fehler:', err.message);

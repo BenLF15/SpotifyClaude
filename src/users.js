@@ -297,6 +297,7 @@ export async function deleteAccount(accountId) {
       await db.query('DELETE FROM plays WHERE user_id = $1', [sid]);
       await db.query('DELETE FROM top_snapshots WHERE user_id = $1', [sid]);
       await db.query('DELETE FROM sync_log WHERE user_id = $1', [sid]);
+      await db.query('DELETE FROM discover_cache WHERE user_id = $1', [sid]);
       await db.query('DELETE FROM login_events WHERE user_id = $1', [sid]);
       await db.query('DELETE FROM users WHERE id = $1', [sid]);
     }

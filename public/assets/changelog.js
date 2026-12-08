@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08o',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🔒',
+        t: ['Mehr Datenschutz', 'More privacy', 'Plus de confidentialité', 'Más privacidad', 'Più privacy', 'Mer integritet', 'Mere privatliv'],
+        d: ['Login-Protokolle werden nach 90 Tagen gelöscht, der Export enthält jetzt alle deine Daten und die Datenschutzerklärung ist aktualisiert.', 'Login logs are deleted after 90 days, the export now contains all your data and the privacy policy has been updated.', 'Les journaux de connexion sont supprimés après 90 jours, l’export contient toutes tes données et la politique de confidentialité est à jour.', 'Los registros de inicio de sesión se borran a los 90 días, la exportación incluye todos tus datos y la política de privacidad está actualizada.', 'I registri di accesso vengono eliminati dopo 90 giorni, l’esportazione contiene tutti i tuoi dati e l’informativa privacy è aggiornata.', 'Inloggningsloggar raderas efter 90 dagar, exporten innehåller nu alla dina data och integritetspolicyn är uppdaterad.', 'Login-logs slettes efter 90 dage, eksporten indeholder nu alle dine data, og privatlivspolitikken er opdateret.'],
+        go: 'profile',
+      },
+    ],
+  },
+  {
     id: '2026-12-08n',
     date: '2026-12-08',
     items: [

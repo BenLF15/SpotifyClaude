@@ -4422,7 +4422,7 @@
       if (pl) { closeGlobalSearch(); setTimeout(() => { goGroup('stats'); showPanel('playlists'); openPlaylist(pl.dataset.gsPlaylist); }, 300); }
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === '/' && !e.target.closest?.('input, textarea, select, [contenteditable]') && !document.querySelector('dialog[open]')) { e.preventDefault(); openGlobalSearch(); }
+      if (e.key === '/' && !e.target.closest?.('input, textarea, select, [contenteditable]') && !document.querySelector('dialog[open]') && !document.documentElement.matches('.night-open, .stage-open')) { e.preventDefault(); openGlobalSearch(); }
       if (e.key === 'Escape' && $('#gsearch.on')) closeGlobalSearch();
     });
   }
@@ -4587,7 +4587,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208n').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208o').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
   }

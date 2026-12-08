@@ -23,7 +23,7 @@
     const dbLine = c.database ? esc(c.database) : L('den vom Betreiber gewählten Postgres-Anbieter', 'the Postgres provider chosen by the operator');
     return `
       <h1>${L('Datenschutzerklärung', 'Privacy policy')}</h1>
-      <p class="muted">${L('Stand: November 2026', 'Last updated: November 2026')}</p>
+      <p class="muted">${L('Stand: Dezember 2026', 'Last updated: December 2026')}</p>
 
       <h2>1. ${L('Verantwortlicher', 'Controller')}</h2>
       ${operator(c)}
@@ -39,8 +39,8 @@
       <h2>3. ${L('Welche Daten wir verarbeiten', 'What data we process')}</h2>
       <h3>${L('Spotlfy-Konto', 'Spotlfy account')}</h3>
       <p>${L(
-        'Benutzername, Passwort (nur als scrypt-Hash, nie im Klartext), Einstellungen (Sprache, Darstellung, festliche Effekte), freiwillig dein Geburtstag, Zeitpunkt der Registrierung und der Logins sowie die Browser-Kennung (User-Agent) bei Logins, gesehene Meilensteine.',
-        'Username, password (only as a scrypt hash, never in plain text), settings (language, appearance, festive effects), optionally your birthday, time of registration and logins, the browser identifier (user agent) of logins, and milestones you have seen.',
+        'Benutzername, Passwort (nur als scrypt-Hash, nie im Klartext), Einstellungen (Sprache, Darstellung, festliche Effekte, Benachrichtigungen), freiwillig dein Geburtstag, ein eigenes Profilbild und der Ort für Konzert-Tipps (Stadt oder auf ca. 1 km gerundete Koordinaten), Zeitpunkt der Registrierung, der Zustimmung zu dieser Erklärung und der Logins sowie die Browser-Kennung (User-Agent) bei Logins (90 Tage), gesehene Meilensteine, deine Plattensammlung und CD-Singles, gesammelte Noten (Spielwährung) und deine Ergebnisse im Studio.',
+        'Username, password (only as a scrypt hash, never in plain text), settings (language, appearance, festive effects, notifications), optionally your birthday, your own profile picture and the location for concert tips (city or coordinates rounded to about 1 km), time of registration, of accepting this policy and of logins, the browser identifier (user agent) of logins (90 days), milestones you have seen, your record and CD collection, collected notes (in-app currency) and your results in the studio.',
       )}</p>
       <h3>${L('Spotify (erst nachdem du dein Konto verbindest)', 'Spotify (only after you connect your account)')}</h3>
       <p>${L(
@@ -54,6 +54,12 @@
       <p>${L(
         'Wen du als Freund hinzufügst oder wer dich anfragt. Bestätigte Freunde sehen im Vergleich nur zusammengefasste Werte: Hörminuten, Plays, Anzahl Künstler und Songs, deine Top 5 Künstler, Songs, Alben, Genres und Hörzeiten sowie deine Plattensammlung und CD-Singles – keinen Verlauf, keine Zeitpunkte einzelner Plays und keine E-Mail-Adresse. Eine Freundschaft kannst du jederzeit beenden.',
         'Who you add as a friend or who sends you a request. Confirmed friends only see aggregated values in the comparison: listening minutes, plays, number of artists and songs, your top 5 artists, songs, albums, genres and listening hours, and your record and CD collection – no history, no timestamps of single plays and no email address. You can end a friendship at any time.',
+      )}</p>
+
+      <h3>${L('Andere Spotlfy-Nutzer', 'Other Spotlfy users')}</h3>
+      <p>${L(
+        'Andere Nutzer können dich nur über deinen genauen Benutzernamen finden, um dir eine Freundschaftsanfrage zu schicken. Für den „Klang-Zwilling“ im Jahresrückblick vergleicht der Server deine Hörminuten je Künstler mit denen aller Spotlfy-Nutzer; angezeigt werden nur ein Ähnlichkeitswert und gemeinsame Künstler – Namen nur, wenn es sich um einen bestätigten Freund handelt. Bei sehr wenigen Nutzern einer Installation kann man trotzdem erahnen, wer gemeint ist. Die Musik-Weltkarte nutzt nur deine eigenen Daten und allgemeine Angaben zu Künstlern.',
+        'Other users can only find you by your exact username to send you a friend request. For the “sound twin” in the yearly review, the server compares your listening minutes per artist with those of all Spotlfy users; only a similarity score and shared artists are shown – names only for confirmed friends. On an installation with very few users it may still be possible to guess who is meant. The music world map only uses your own data and general information about artists.',
       )}</p>
 
       <h2>4. ${L('Zwecke und Rechtsgrundlagen', 'Purposes and legal bases')}</h2>
@@ -92,8 +98,8 @@
 
       <h2>7. ${L('Speicherdauer', 'Retention')}</h2>
       <p>${L(
-        'Deine Daten bleiben gespeichert, solange dein Konto besteht. Löschst du dein Konto, werden Konto, Hörverlauf, Snapshots, Logins, Freundschaften und Playlists-Einträge sofort gelöscht. Trennst du nur Spotify, bleiben die Hördaten erhalten und kehren beim erneuten Verbinden zurück. Vom Administrator heruntergeladene Backups können Daten enthalten, bis sie gelöscht werden.',
-        'Your data is kept as long as your account exists. If you delete your account, the account, listening history, snapshots, logins, friendships and playlist entries are deleted immediately. If you only disconnect Spotify, your listening data is kept and comes back when you reconnect. Backups downloaded by the administrator may contain data until they are deleted.',
+        'Deine Daten bleiben gespeichert, solange dein Konto besteht; das Login-Protokoll (Zeitpunkt und Browser) wird nach 90 Tagen automatisch gelöscht. Löschst du dein Konto, werden Konto, Hörverlauf, Snapshots, Logins, Freundschaften, Playlists-Einträge, Profilbild, Sammlung, Noten, Studio-Ergebnisse und Benachrichtigungs-Abos sofort gelöscht. Trennst du nur Spotify, bleiben die Hördaten erhalten und kehren beim erneuten Verbinden zurück. Vom Administrator heruntergeladene Backups können Daten enthalten, bis sie gelöscht werden.',
+        'Your data is kept as long as your account exists; the login log (time and browser) is deleted automatically after 90 days. If you delete your account, the account, listening history, snapshots, logins, friendships, playlist entries, profile picture, collection, notes, studio results and notification subscriptions are deleted immediately. If you only disconnect Spotify, your listening data is kept and comes back when you reconnect. Backups downloaded by the administrator may contain data until they are deleted.',
       )}</p>
 
       <h2>8. ${L('Deine Rechte', 'Your rights')}</h2>

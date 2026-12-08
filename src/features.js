@@ -973,15 +973,16 @@ export async function playerQueue(userId, { withPrev = false } = {}) {
 
 export async function exportData(accountId) {
   const { rows: acc } = await query(
-    `SELECT a.id, a.username, a.is_admin, a.created_at, a.last_login_at, a.login_count, a.theme, a.lang, a.festive,
-            to_char(a.birthday, 'YYYY-MM-DD') AS birthday, a.privacy_accepted_at, a.milestones_seen, a.spotify_user_id
+    `SELECT a.id, a.username, a.is_admin, a.created_at, a.last_login_at, a.login_count, a.theme, a.lang, a.festive, a.glass,
+            to_char(a.birthday, 'YYYY-MM-DD') AS birthday, a.privacy_accepted_at, a.milestones_seen, a.spotify_user_id,
+            a.concert_city, a.concert_lat, a.concert_lon, a.concert_radius, a.push_prefs
        FROM accounts a WHERE a.id = $1`,
     [accountId],
   );
   const a = acc[0];
   if (!a) throw new UserError('Konto nicht gefunden.', 404, 'accountNotFound');
   const sid = a.spotify_user_id;
-  const [sp, plays, snaps, friends, playlists, logins, notes, records] = await Promise.all([
+  const [sp, plays, snaps, friends, playlists, logins, notes, records, studio, pushSubs, avatar] = await Promise.all([
     sid
       ? query('SELECT id, display_name, email, country, product, avatar_url, scope, created_at, last_login_at FROM users WHERE id = $1', [sid])
       : { rows: [] },
@@ -1004,6 +1005,9 @@ export async function exportData(accountId) {
     query('SELECT at, user_agent FROM login_events WHERE account_id = $1 ORDER BY at DESC', [accountId]),
     query('SELECT key, bronze, silver, gold, platinum, created_at FROM note_ledger WHERE account_id = $1 ORDER BY id', [accountId]),
     query('SELECT record_id, rarity, artist, album, acquired_at FROM record_collection WHERE account_id = $1 ORDER BY acquired_at', [accountId]),
+    query('SELECT day, score, rewarded, rounds, progress, created_at FROM studio_sessions WHERE account_id = $1 ORDER BY day', [accountId]),
+    query('SELECT endpoint, created_at FROM push_subscriptions WHERE account_id = $1 ORDER BY created_at', [accountId]),
+    query('SELECT mime, data, updated_at FROM account_avatars WHERE account_id = $1', [accountId]),
   ]);
   delete a.spotify_user_id;
   return {
@@ -1020,6 +1024,9 @@ export async function exportData(accountId) {
     logins: logins.rows,
     music_notes: notes.rows,
     record_collection: records.rows,
+    studio_sessions: studio.rows,
+    push_devices: pushSubs.rows,
+    profile_picture: avatar.rows[0] ? { mime: avatar.rows[0].mime, updated_at: avatar.rows[0].updated_at, data_base64: avatar.rows[0].data } : null,
     top_snapshots: snaps.rows,
     plays: plays.rows,
   };
