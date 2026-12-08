@@ -1185,6 +1185,8 @@
     'adv.openToday': ['Türchen {n} öffnen', 'Open door {n}', 'Ouvrir la case {n}', 'Abrir la ventanita {n}', 'Apri la finestrella {n}', 'Öppna lucka {n}', 'Åbn låge {n}'],
     'adv.waiting': ['{n} Türchen warten auf dich', '{n} doors are waiting for you', '{n} cases t’attendent', '{n} ventanitas te esperan', '{n} finestrelle ti aspettano', '{n} luckor väntar på dig', '{n} låger venter på dig'],
     'adv.waitingOne': ['1 Türchen wartet auf dich', '1 door is waiting for you', '1 case t’attend', '1 ventanita te espera', '1 finestrella ti aspetta', '1 lucka väntar på dig', '1 låge venter på dig'],
+    'adv.soundOn': ['Glöckchen an', 'Bells on', 'Activer les clochettes', 'Activar cascabeles', 'Attiva campanelli', 'Bjällror på', 'Bjælder til'],
+    'adv.soundOff': ['Glöckchen aus', 'Bells off', 'Couper les clochettes', 'Silenciar cascabeles', 'Disattiva campanelli', 'Bjällror av', 'Bjælder fra'],
     'adv.later': ['Später', 'Later', 'Plus tard', 'Más tarde', 'Più tardi', 'Senare', 'Senere'],
     'adv.back': ['Zum Kalender', 'Back to calendar', 'Retour au calendrier', 'Volver al calendario', 'Torna al calendario', 'Till kalendern', 'Til kalenderen'],
     'adv.nextDoor': ['Nächstes Türchen', 'Next door', 'Case suivante', 'Siguiente ventanita', 'Prossima finestrella', 'Nästa lucka', 'Næste låge'],

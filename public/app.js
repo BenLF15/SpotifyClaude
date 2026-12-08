@@ -4591,7 +4591,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208r').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208s').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
       if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
@@ -4693,6 +4693,97 @@
   const adv = { state: null, result: null, busy: false, opening: 0 };
   const ADV_ORDER = [7, 18, 2, 23, 11, 5, 14, 20, 1, 9, 16, 24, 3, 12, 22, 6, 19, 10, 15, 4, 21, 13, 8, 17];
   const ADV_ICON = { minutes: '⏱️', topArtist: '🎤', firstSong: '🌅', topHour: '🕰️', bestDay: '📅', artists: '👥', lastDec: '🎄', topCountry: '🗺️', nightOwl: '🦉', topSongYear: '🏆', weekday: '📆', repeat: '🔁', albums: '💿', earlyBird: '🐦', discovery: '🧭', bestMonth: '📈', december: '❄️', fallback: '✨' };
+  // Glöckchen: im Browser erzeugt (Web Audio, keine Dateien). Leise Glöckchen im Hintergrund, solange der Kalender offen
+  // ist, beim Öffnen eines Geschenks ein heller Akkord mit Schlittenglocken. Startet erst nach einer Berührung (Autoplay-Regeln)
+  // und lässt sich im Kalender stumm schalten (gemerkt). Läuft eine Hörprobe, pausieren die Glöckchen.
+  const advSound = {
+    ctx: null, out: null, noise: null, timer: 0, want: false, on: store.get('advent-sound') !== 'off',
+    init() {
+      if (this.ctx) return this.ctx;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ctx = new AC();
+      const out = ctx.createGain(); out.gain.value = 0.55;
+      const delay = ctx.createDelay(1); delay.delayTime.value = 0.29;
+      const fb = ctx.createGain(); fb.gain.value = 0.3;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+      const wet = ctx.createGain(); wet.gain.value = 0.35;
+      out.connect(ctx.destination); out.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(wet); wet.connect(ctx.destination);
+      const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.12), ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+      Object.assign(this, { ctx, out, noise: buf });
+      return ctx;
+    },
+    bell(f, at, vol) {
+      const { ctx, out } = this;
+      [[1, 1], [2, 0.42], [3.01, 0.26], [4.13, 0.14], [5.43, 0.08]].forEach(([r, a], i) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f * r;
+        const dur = 2.2 / (1 + i * 0.7);
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * a, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+        o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + 0.05);
+      });
+    },
+    sleigh(at, vol, n = 6) {
+      const { ctx, out } = this;
+      for (let i = 0; i < n; i++) {
+        const t0 = at + i * 0.07 + Math.random() * 0.02;
+        const src = ctx.createBufferSource(); src.buffer = this.noise;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 6500 + Math.random() * 2500; bp.Q.value = 2.5;
+        const g = ctx.createGain();
+        const v = vol * (i % 2 ? 0.6 : 1);
+        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+        src.connect(bp); bp.connect(g); g.connect(out); src.start(t0); src.stop(t0 + 0.1);
+      }
+    },
+    busy() { return document.hidden || (recPlayer.el && !recPlayer.el.paused && String(recPlayer.key || '').startsWith('track:')); },
+    ready() {
+      if (!this.on || !this.want) return null;
+      if (!this.ctx && !navigator.userActivation?.hasBeenActive && !this.touched) return null;
+      const ctx = this.init();
+      if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx?.state === 'running' ? ctx : null;
+    },
+    start() {
+      this.want = true;
+      if (!this.on || this.timer) return;
+      const notes = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093];
+      const tick = () => {
+        const ctx = this.ready();
+        if (ctx && !this.busy()) {
+          const at = ctx.currentTime + 0.05;
+          this.bell(notes[Math.floor(Math.random() * notes.length)], at, 0.05 + Math.random() * 0.03);
+          if (Math.random() < 0.45) this.bell(notes[Math.floor(Math.random() * notes.length)], at + 0.22 + Math.random() * 0.2, 0.035);
+          if (Math.random() < 0.22) this.sleigh(at + 0.1, 0.035, 5);
+        }
+        this.timer = setTimeout(tick, 1700 + Math.random() * 2300);
+      };
+      this.timer = setTimeout(tick, 300);
+    },
+    stop() { this.want = false; clearTimeout(this.timer); this.timer = 0; this.ctx?.suspend?.().catch(() => {}); },
+    chime() {
+      const ctx = this.ready();
+      if (!ctx) return;
+      const at = ctx.currentTime + 0.03;
+      [1568, 1975.5, 2349.3, 3136].forEach((f, i) => this.bell(f, at + i * 0.09, 0.12));
+      this.sleigh(at + 0.05, 0.1, 9);
+    },
+    toggle() {
+      this.on = !this.on;
+      store.set('advent-sound', this.on ? 'on' : 'off');
+      if (this.on) { this.touched = true; this.timer = 0; this.start(); this.ready(); } else { const w = this.want; this.stop(); this.want = w; }
+    },
+  };
+  function advSnow() {
+    const dlg = $('#advent-dialog');
+    if (!dlg || dlg.querySelector('.adv-snow') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const flakes = Array.from({ length: 26 }, () => {
+      const z = (1.5 + Math.random() * 3).toFixed(1);
+      return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--z:${z}px;--o:${(0.35 + Math.random() * 0.5).toFixed(2)};--s:${(9 + Math.random() * 10).toFixed(1)}s;--d:-${(Math.random() * 18).toFixed(1)}s;--dx:${(Math.random() * 60 - 30).toFixed(0)}px"></i>`;
+    }).join('');
+    dlg.insertAdjacentHTML('afterbegin', `<div class="adv-snow" aria-hidden="true"><div class="adv-snow-in">${flakes}</div></div>`);
+  }
   const advToday = () => (adv.state?.active && adv.state.date <= 24 ? adv.state.doors[adv.state.today - 1] : null);
   const advPending = () => (adv.state?.active ? adv.state.doors.filter((d) => d.available && !d.open).length : 0);
   async function loadAdvent() {
@@ -4710,7 +4801,7 @@
     if (ref && ref.nextElementSibling !== el) ref.after(el);
     const today = advToday();
     const label = today && !today.open ? t('adv.openToday', { n: today.day }) : t(n === 1 ? 'adv.waitingOne' : 'adv.waiting', { n });
-    el.innerHTML = `<button type="button" class="advent-btn" data-advent-open><span class="advent-btn-ico" aria-hidden="true">🎄</span><span>${esc(label)}</span><span class="advent-btn-go" aria-hidden="true">›</span></button>`;
+    el.innerHTML = `<button type="button" class="advent-btn" data-advent-open><span class="advent-btn-ico" aria-hidden="true">🎁</span><span>${esc(label)}</span><span class="advent-btn-go" aria-hidden="true">›</span></button>`;
     el.hidden = false;
   }
   function maybeShowAdvent(tries = 0) {
@@ -4725,9 +4816,11 @@
     const dlg = $('#advent-dialog');
     if (!dlg || !adv.state?.active) return;
     adv.result = null;
+    advSnow();
     renderAdvent();
     if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
+    advSound.start();
   }
   function advTrack(tr, extra = '') {
     return `<div class="adv-track">${imgOrPlaceholder(tr.image, tr.name)}<p><b>${esc(tr.name)}</b><small>${esc(tr.artists)}</small>${extra}</p>
@@ -4767,7 +4860,8 @@
     const today = advToday();
     const r = adv.result;
     const head = `<header class="adv-head"><p class="adv-kick">${esc(t('adv.kicker', { year: s.year }))}</p><h2 id="advent-title">${esc(t('adv.title'))}</h2>
-        ${r ? '' : `<p class="adv-sub">${esc(t('adv.sub'))}</p>`}</header>${CLOSE_BTN('adv-x')}`;
+        ${r ? '' : `<p class="adv-sub">${esc(t('adv.sub'))}</p>`}</header>${CLOSE_BTN('adv-x')}
+      <button type="button" class="adv-snd" data-adv-sound aria-pressed="${advSound.on}" aria-label="${esc(t(advSound.on ? 'adv.soundOff' : 'adv.soundOn'))}" title="${esc(t(advSound.on ? 'adv.soundOff' : 'adv.soundOn'))}">${advSound.on ? '🔔' : '🔕'}</button>`;
     if (r) {
       const nextDay = s.date < 24 ? s.date + 1 : null;
       el.innerHTML = `${head}<div class="adv-reveal">
@@ -4781,10 +4875,10 @@
       return;
     }
     const doors = ADV_ORDER.map((n) => s.doors[n - 1]).map((d) => {
-      const cls = ['adv-door', d.open ? 'open' : d.available ? 'ready' : 'locked', today?.day === d.day ? 'today' : '', d.day === 24 ? 'xmas' : '', `c${d.day % 5}`].filter(Boolean).join(' ');
+      const cls = ['adv-door', d.open ? 'open' : d.available ? 'ready' : 'locked', today?.day === d.day ? 'today' : '', d.day === 24 ? 'xmas' : d.day % 6 === 0 ? 'wide' : '', `p${d.day % 6}`, `s${(d.day * 7) % 4}`].filter(Boolean).join(' ');
       const lbl = d.open ? `${t('adv.door', { n: d.day })} – ${t('adv.opened')}` : d.available ? t('adv.door', { n: d.day }) : t('adv.locked', { n: d.day });
       return `<button type="button" class="${cls}" data-adv-door="${d.day}" aria-label="${esc(lbl)}" title="${esc(lbl)}"${d.available ? '' : ' aria-disabled="true"'}>
-          <span class="adv-in" aria-hidden="true">${d.open ? '★' : '✦'}</span><span class="adv-leaf" aria-hidden="true"><b>${d.day}</b></span></button>`;
+          <span class="adv-in" aria-hidden="true">★</span><span class="adv-gift" aria-hidden="true"><span class="adv-box"><span class="adv-tag">${d.day}</span></span><span class="adv-lid"><span class="adv-bow"><i></i></span></span></span></button>`;
     }).join('');
     el.innerHTML = `${head}<div class="adv-grid">${doors}</div>
       <div class="adv-foot">${today && !today.open ? `<button type="button" class="btn btn-ghost" data-adv-later>${esc(t('adv.later'))}</button>
@@ -4797,9 +4891,15 @@
     if (!d.available) { toast(t('adv.locked', { n: day })); return; }
     adv.busy = true;
     const btn = $(`#advent-body .adv-grid [data-adv-door="${day}"]`);
-    if (btn && !d.open) btn.classList.add('opening');
+    const anim = btn && !d.open && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (btn && !d.open) {
+      btn.classList.add('opening');
+      if (anim) btn.insertAdjacentHTML('beforeend', `<span class="adv-burst" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30 + Math.round(Math.random() * 14)}deg;--c:${['#f2c46d', '#fff6e0', '#e0414d', '#3fae6a'][i % 4]}"></i>`).join('')}</span>`);
+      advSound.chime();
+      try { navigator.vibrate?.([18, 40, 18]); } catch { /* egal */ }
+    }
     try {
-      const [res] = await Promise.all([api(`/api/advent/${day}/open`, { method: 'POST' }), new Promise((r) => setTimeout(r, btn && !d.open && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 750 : 0))]);
+      const [res] = await Promise.all([api(`/api/advent/${day}/open`, { method: 'POST' }), new Promise((r) => setTimeout(r, anim ? 1050 : 0))]);
       d.open = true;
       adv.result = res;
       renderAdvent();
@@ -4808,6 +4908,7 @@
       if (res.first) loadRecords();
     } catch (err) {
       btn?.classList.remove('opening');
+      btn?.querySelector('.adv-burst')?.remove();
       toast(errMsg(err), true);
     } finally { adv.busy = false; }
   }
@@ -4815,6 +4916,12 @@
   $('#advent-dialog')?.addEventListener('click', (e) => {
     const dlg = $('#advent-dialog');
     if (e.target === dlg || e.target.closest('[data-close-dialog]')) { dlg.close(); return; }
+    if (e.target.closest('[data-adv-sound]')) {
+      advSound.toggle();
+      const b = e.target.closest('[data-adv-sound]'); const lbl = t(advSound.on ? 'adv.soundOff' : 'adv.soundOn');
+      b.textContent = advSound.on ? '🔔' : '🔕'; b.setAttribute('aria-pressed', String(advSound.on)); b.setAttribute('aria-label', lbl); b.title = lbl;
+      return;
+    }
     if (e.target.closest('[data-adv-later]')) { store.set('advent-later', todayKey()); dlg.close(); return; }
     if (e.target.closest('[data-adv-back]')) { adv.result = null; renderAdvent(); return; }
     if (e.target.closest('[data-adv-next]')) {
@@ -4829,7 +4936,8 @@
     const door = e.target.closest('[data-adv-door]');
     if (door) openAdventDoor(Number(door.dataset.advDoor));
   });
-  $('#advent-dialog')?.addEventListener('close', () => { try { if (String(recPlayer.key || '').startsWith('track:')) stopRecordSong(true); } catch { /* nichts */ } });
+  $('#advent-dialog')?.addEventListener('pointerdown', () => { advSound.touched = true; if (advSound.want) advSound.ready(); });
+  $('#advent-dialog')?.addEventListener('close', () => { advSound.stop(); try { if (String(recPlayer.key || '').startsWith('track:')) stopRecordSong(true); } catch { /* nichts */ } });
 
   // Hörprobe eines Songs (läuft über den Platten-Player → stoppt beim Verlassen automatisch)
   function playTrackPreview(id, btn, hint = null) {

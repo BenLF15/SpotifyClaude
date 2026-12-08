@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08r',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🎁',
+        t: ['Adventskalender als Geschenke', 'Advent calendar as gifts', 'Calendrier de l’Avent en cadeaux', 'Calendario de Adviento con regalos', 'Calendario dell’Avvento a regali', 'Adventskalender med paket', 'Julekalender med gaver'],
+        d: ['24 eingepackte Geschenke, leiser Schneefall und Glöckchen im Hintergrund – der Ton lässt sich mit der Glocke oben ausschalten.', '24 wrapped gifts, gentle snowfall and soft bells in the background – mute them with the bell at the top.', '24 cadeaux emballés, une neige légère et des clochettes en fond – coupe le son avec la cloche en haut.', '24 regalos envueltos, nieve suave y cascabeles de fondo; silencia el sonido con la campana de arriba.', '24 regali incartati, neve leggera e campanelli in sottofondo – disattiva l’audio con la campanella in alto.', '24 inslagna paket, lätt snöfall och bjällror i bakgrunden – stäng av ljudet med klockan högst upp.', '24 indpakkede gaver, let snefald og bjælder i baggrunden – slå lyden fra med klokken øverst.'],
+        go: 'overview',
+      },
+    ],
+  },
+  {
     id: '2026-12-08q',
     date: '2026-12-08',
     items: [
