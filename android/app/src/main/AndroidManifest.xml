@@ -28,6 +28,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Knöpfe im Widget (⏮ ⏯ ⏭, Aktualisieren) -->
+        <receiver android:name=".ControlReceiver" android:exported="false" />
+
         <receiver android:name=".SmallReceiver" android:exported="true" android:label="@string/widget_small">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small" />

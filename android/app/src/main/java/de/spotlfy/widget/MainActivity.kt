@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
         store.clear()
         Covers.clear(this)
         Updater.cancel(this)
-        lifecycleScope.launch { SpotlfyWidget.refreshAll(this@MainActivity) }
+        Updater.renderAll(this)
         render()
     }
 

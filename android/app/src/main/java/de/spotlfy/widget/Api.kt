@@ -15,8 +15,8 @@ object Api {
         try {
             val c = URL(server.trimEnd('/') + path).openConnection() as HttpURLConnection
             c.requestMethod = method
-            c.connectTimeout = 8000
-            c.readTimeout = 10000
+            c.connectTimeout = 6000
+            c.readTimeout = 8000
             c.useCaches = false
             c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("Accept", "application/json")

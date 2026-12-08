@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08j',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '⚡',
+        t: ['Widget reagiert sofort', 'Widget reacts instantly', 'Le widget réagit tout de suite', 'El widget responde al instante', 'Il widget risponde subito', 'Widgeten svarar direkt', 'Widgetten reagerer med det samme'],
+        d: ['⏮ ⏯ ⏭ im Android-Widget schalten jetzt ohne Wartezeit um. Neue Widget-App im Profil laden und über die alte installieren.', '⏮ ⏯ ⏭ in the Android widget now switch without delay. Get the new widget app in your profile and install it over the old one.', '⏮ ⏯ ⏭ du widget Android basculent désormais sans attendre. Télécharge la nouvelle app dans ton profil et installe-la par-dessus.', '⏮ ⏯ ⏭ en el widget de Android cambian ya sin espera. Descarga la nueva app en tu perfil e instálala encima de la anterior.', '⏮ ⏯ ⏭ nel widget Android ora cambiano senza attese. Scarica la nuova app dal profilo e installala sopra la vecchia.', '⏮ ⏯ ⏭ i Android-widgeten växlar nu utan väntan. Hämta den nya appen i din profil och installera över den gamla.', '⏮ ⏯ ⏭ i Android-widgetten skifter nu uden ventetid. Hent den nye app i din profil, og installér den oven på den gamle.'],
+        go: 'profile',
+      },
+    ],
+  },
+  {
     id: '2026-12-08i',
     date: '2026-12-08',
     items: [

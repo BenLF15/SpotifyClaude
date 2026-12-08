@@ -1,5 +1,7 @@
 package de.spotlfy.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -11,6 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
 
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
@@ -22,7 +25,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 
 /**
  * Aktualisieren: alle 15 Minuten im Hintergrund, während Musik läuft zusätzlich kurz nach Songende
- * (höchstens alle 90 s) und nach jedem Tipp auf ⏮ ⏯ ⏭.
+ * (höchstens alle 90 s) und nach jedem Tipp auf ⏮ ⏯ ⏭ (das läuft direkt im ControlReceiver).
  */
 object Updater {
     private const val ONCE = "spotlfy-refresh"
@@ -48,22 +51,36 @@ object Updater {
         WorkManager.getInstance(ctx).cancelUniqueWork(PERIODIC)
     }
 
-    suspend fun fetch(ctx: Context, fresh: Boolean) {
+    /** Alle Widgets sofort neu zeichnen (direkt über den AppWidgetManager). */
+    fun renderAll(ctx: Context) {
+        val m = AppWidgetManager.getInstance(ctx)
+        for (c in BaseReceiver.ALL) {
+            for (id in m.getAppWidgetIds(ComponentName(ctx, c))) {
+                runCatching { m.updateAppWidget(id, Render.views(ctx, m, id)) }
+            }
+        }
+    }
+
+    /** [tries] > 1: meldet Spotify noch den alten Stand, direkt hier nochmal fragen statt über WorkManager. */
+    suspend fun fetch(ctx: Context, fresh: Boolean, tries: Int = 1) {
         val store = Store(ctx)
-        if (!store.paired) { SpotlfyWidget.refreshAll(ctx); return }
+        if (!store.paired) { renderAll(ctx); return }
         try {
-            val st = Api.now(store, fresh)
-            val pend = store.pending
-            if (pend != null) {
+            var st = Api.now(store, fresh)
+            var left = tries - 1
+            while (true) {
+                val pend = store.pending ?: break
                 val stale = (pend.from != null && st.track?.id == pend.from) || (pend.want != null && st.isPlaying != pend.want)
-                if (stale) { refreshSoon(ctx, 1500); return } // Spotify meldet noch den alten Stand
-                store.pending = null
+                if (!stale) { store.pending = null; break }
+                if (left-- <= 0) { refreshSoon(ctx, 1500); return } // Spotify meldet noch den alten Stand
+                delay(1000)
+                st = Api.now(store, true)
             }
             Covers.ensure(ctx, "cur", st.track)
             Covers.ensure(ctx, "next", st.next)
             store.state = st
             store.error = if (st.needsReauth) "reauth" else null
-            SpotlfyWidget.refreshAll(ctx)
+            renderAll(ctx)
             if (st.playing && st.isPlaying) {
                 val rest = st.durationMs - st.progressMs
                 refreshSoon(ctx, (rest + 1500).coerceIn(5_000, 90_000))
@@ -71,7 +88,7 @@ object Updater {
         } catch (e: ApiException) {
             store.error = e.code
             if (e.code == "unpaired") store.state = null
-            SpotlfyWidget.refreshAll(ctx)
+            renderAll(ctx)
         }
     }
 }
