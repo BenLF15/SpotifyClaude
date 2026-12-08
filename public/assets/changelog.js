@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08g',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🌊',
+        t: ['Tippen bewegt den Hintergrund', 'Taps move the background', 'Le toucher fait réagir le fond', 'Al tocar, el fondo reacciona', 'Il tocco muove lo sfondo', 'Tryck får bakgrunden att reagera', 'Tryk får baggrunden til at reagere'],
+        d: ['Jeder Tipp schickt eine kurze Druckwelle durch den Hintergrund und lässt die Szene aufleuchten – auch beim Musikvideo.', 'Every tap sends a short shockwave through the background and makes the scene flare up – music videos too.', 'Chaque toucher envoie une courte onde de choc dans le fond et fait briller la scène – clips compris.', 'Cada toque envía una breve onda expansiva por el fondo y hace brillar la escena, también con videoclips.', 'Ogni tocco manda una breve onda d’urto nello sfondo e fa brillare la scena – anche con i video musicali.', 'Varje tryck skickar en kort tryckvåg genom bakgrunden och får scenen att lysa upp – även med musikvideo.', 'Hvert tryk sender en kort trykbølge gennem baggrunden og får scenen til at lyse op – også med musikvideo.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08f',
     date: '2026-12-08',
     items: [

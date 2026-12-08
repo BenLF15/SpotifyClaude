@@ -400,7 +400,7 @@
         bgx.save(); bgx.globalAlpha = i ? 0.38 : 1;
         bgx.translate(w / 2 + Math.sin(tt * m.fx + m.ph) * w * 0.1, h / 2 + Math.cos(tt * m.fy + m.ph * 2) * h * 0.1);
         bgx.rotate(m.a + tt * m.w);
-        const s = D2 * m.s * (1 + b * 0.03); bgx.drawImage(G.art, -s / 2, -s / 2, s, s); bgx.restore();
+        const s = D2 * m.s * (1 + b * 0.03 + kick * 0.05); bgx.drawImage(G.art, -s / 2, -s / 2, s, s); bgx.restore();
       });
     }
     bgx.globalAlpha = 1; bgx.fillStyle = 'rgba(0,0,0,0.32)'; bgx.fillRect(0, 0, w, h);
@@ -618,6 +618,44 @@
   // Jeder Tipp würfelt eine von fünf kurzen Formen (Funkenring, Sternschnuppen, Wellen, Konfetti, Blütenblätter)
   // in den aktuellen Cover-Farben; nach ca. 1 s ist alles verglüht.
   let FX = []; let fxDirty = false;
+  // Rückwirkung auf den Hintergrund: Druckwelle (Linse + Lichtring) am Tippunkt und ein kurzer Puls der ganzen Szene
+  let WAVES = []; let kick = 0;
+  function bgHit(x, y, str) {
+    const RM = RMQ.matches;
+    kick = Math.min(1.4, kick + (RM ? 0.3 : 0.9) * str);
+    WAVES.push({ x, y, t0: performance.now(), life: RM ? 700 : 1000, str: RM ? 0.3 : str });
+    if (WAVES.length > 6) WAVES.shift();
+    const v = root?.querySelector('.stage-video');
+    if (vid.frame && v?.animate && !RM) { // Musikvideo: kurzes Aufzoomen zum Tippunkt hin und Aufhellen
+      v.style.transformOrigin = `${x}px ${y}px`;
+      v.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: `scale(${1 + 0.04 * str})`, filter: `brightness(${1 + 0.35 * str}) saturate(${1 + 0.3 * str})`, offset: 0.18 }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 700, easing: 'ease-out' });
+    }
+  }
+  function drawWaves(now) {
+    if (!WAVES.length) return;
+    const c = st.cur;
+    WAVES = WAVES.filter((w) => {
+      const p = (now - w.t0) / w.life; if (p >= 1) return false;
+      const e = easeOut(p); const r = R * (0.04 + e * 0.55); const k = (1 - p) * w.str;
+      // Linse: der Hintergrund innerhalb der Welle wird kurz vergrößert (wölbt sich auf)
+      const z = 1 + 0.12 * k; const sr = r / z;
+      ctx.save(); ctx.beginPath(); ctx.arc(w.x, w.y, r, 0, TAU); ctx.clip(); ctx.globalAlpha = Math.min(1, k * 1.2);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(cv, (w.x - sr) * DPR, (w.y - sr) * DPR, sr * 2 * DPR, sr * 2 * DPR, (w.x - r) * DPR, (w.y - r) * DPR, r * 2 * DPR, r * 2 * DPR);
+      ctx.restore();
+      // Lichtring in Cover-Farbe, der durch den Hintergrund läuft
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(w.x, w.y, r * 0.7, w.x, w.y, r * 1.02);
+      g.addColorStop(0, rgba(c[1], 0)); g.addColorStop(0.75, rgba(c[2], 0.28 * k)); g.addColorStop(0.92, rgba(c[3], 0.45 * k)); g.addColorStop(1, rgba(c[3], 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w.x, w.y, r * 1.02, 0, TAU); ctx.fill();
+      // Aufhellung um den Tippunkt
+      const g2 = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, R * 0.45);
+      g2.addColorStop(0, rgba(c[1], 0.22 * k)); g2.addColorStop(1, rgba(c[1], 0));
+      ctx.fillStyle = g2; ctx.fillRect(w.x - R * 0.45, w.y - R * 0.45, R * 0.9, R * 0.9);
+      ctx.restore();
+      return true;
+    });
+  }
   const easeOut = (p) => 1 - (1 - p) ** 3;
   function tapFx(x, y) {
     const kind = ri(0, 4); const RM = RMQ.matches;
@@ -625,11 +663,13 @@
     const parts = Array.from({ length: n }, (_, i) => ({ a: kind === 4 ? (i / n) * TAU : rr(0, TAU), d: rr(0.5, 1) * R * (kind === 1 ? 0.24 : 0.15), s: rr(1.5, 4), k: 1 + ri(0, 2), r: rr(0, TAU), w: rr(-8, 8) }));
     FX.push({ x, y, kind, t0: performance.now(), life: kind === 2 ? 1100 : 900, parts });
     if (FX.length > 30) FX.shift();
+    bgHit(x, y, 1);
   }
   function trailFx(x, y) {
     const parts = Array.from({ length: 4 }, () => ({ a: rr(0, TAU), d: rr(0.2, 1) * R * 0.05, s: rr(1, 2.6), k: 1 + ri(0, 2), r: 0, w: 0 }));
     FX.push({ x, y, kind: 5, t0: performance.now(), life: 650, parts });
     if (FX.length > 60) FX.shift();
+    kick = Math.min(1.4, kick + 0.06);
   }
   function drawFx(now) {
     if (!FX.length && !fxDirty) return;
@@ -758,12 +798,14 @@
     const kc = 1 - 0.915 ** (dt * 60);
     for (let i = 0; i < 4; i++) st.cur[i] = lerp(st.cur[i], st.tgt[i], kc);
     st.e += (st.eT - st.e) * (1 - 0.94 ** (dt * 60));
-    const b = RM ? 0 : Math.exp(-ph * 5) * (0.3 + st.e * 0.7) * (st.playing ? 1 : 0.2);
+    kick *= 0.9 ** (dt * 60);
+    const b = Math.max(RM ? 0 : Math.exp(-ph * 5) * (0.3 + st.e * 0.7) * (st.playing ? 1 : 0.2), Math.min(1, kick));
     drawFx(now);
     if (vid.frame) { if (now - uiT > 250) { uiT = now; updateUI(now); } return; }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     if (st.auto) drawGen(clock, b, st.cur); else D[st.scene](clock, b, st.cur, st.e, beat && st.playing);
     ctx.globalCompositeOperation = 'source-over';
+    drawWaves(now);
     if (fade > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.min(1, fade); ctx.drawImage(snap, 0, 0); ctx.restore(); fade -= dt / 0.5; }
     drawn = true;
     if (now - uiT > 250) { uiT = now; updateUI(now); }
