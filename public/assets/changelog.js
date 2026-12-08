@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08l',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🎨',
+        t: ['Eigenes Icon auch im einheitlichen Stil', 'Own icon in themed style too', 'Icône propre aussi en style uniforme', 'Icono propio también en estilo uniforme', 'Icona propria anche in stile uniforme', 'Egen ikon även i enhetlig stil', 'Eget ikon også i ensartet stil'],
+        d: ['Nutzt dein Startbildschirm einfarbige Icons, zeigt Spotlfy jetzt sein eigenes Symbol. App einmal vom Startbildschirm entfernen und neu hinzufügen.', 'If your home screen uses single-colour icons, Spotlfy now shows its own symbol. Remove the app from your home screen once and add it again.', 'Si ton écran d’accueil utilise des icônes monochromes, Spotlfy affiche désormais son propre symbole. Retire l’app de l’écran d’accueil puis rajoute-la.', 'Si tu pantalla de inicio usa iconos monocromos, Spotlfy muestra ahora su propio símbolo. Quita la app de la pantalla de inicio y vuelve a añadirla.', 'Se la schermata Home usa icone monocromatiche, Spotlfy ora mostra il proprio simbolo. Rimuovi l’app dalla Home e aggiungila di nuovo.', 'Om hemskärmen använder enfärgade ikoner visar Spotlfy nu sin egen symbol. Ta bort appen från hemskärmen och lägg till den igen.', 'Hvis din hjemmeskærm bruger ensfarvede ikoner, viser Spotlfy nu sit eget symbol. Fjern appen fra hjemmeskærmen, og tilføj den igen.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08k',
     date: '2026-12-08',
     items: [
