@@ -337,6 +337,7 @@
     renderNotices();
     renderWrappedPromo();
     renderWrappedEntry();
+    try { renderAdventEntry(); } catch { /* Kalender noch nicht bereit */ }
     startNowPlaying();
     return s;
   }
@@ -2308,7 +2309,7 @@
     state.trends = null;
     state.ranking = null;
     history.days = [];
-    const jobs = [loadDashboard(), loadFriends(), loadRecords(), loadOnThisDay(), loadConcerts(), loadWorldMap()];
+    const jobs = [loadDashboard(), loadFriends(), loadRecords(), loadOnThisDay(), loadConcerts(), loadWorldMap(), loadAdvent()];
     if (state.panel === 'history') jobs.push(loadHistory(true));
     if (state.panel === 'trends') jobs.push(loadTrends(), loadRanking());
     await Promise.all(jobs);
@@ -4495,6 +4496,7 @@
   function openDeepLink(open) {
     if (open === 'night') { openNight(); return; }
     if (open === 'worldmap') { openWorldMap(); return; }
+    if (open === 'advent') { if (adv.state) openAdvent(); else loadAdvent().then(openAdvent); return; }
     if (open === 'records') { openRecordsTab('shop'); return; }
     if (PANELS.includes(open)) { showPanel(open); window.scrollTo({ top: 0, behavior: 'auto' }); }
   }
@@ -4589,7 +4591,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208q').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208r').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
       if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
@@ -4684,6 +4686,150 @@
       if (fromList && wm.sel) $('#wm-body .wm-detail')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   });
+
+  // ------------------------------------------------------------ Musik-Adventskalender (1.–24. Dezember)
+  // Öffnet sich im Dezember beim Start vor der Übersicht, solange das heutige Türchen zu ist („Später“ blendet es
+  // für heute aus). Danach bleibt unter dem Rückblick ein kleiner Knopf, bis alle verfügbaren Türchen offen sind.
+  const adv = { state: null, result: null, busy: false, opening: 0 };
+  const ADV_ORDER = [7, 18, 2, 23, 11, 5, 14, 20, 1, 9, 16, 24, 3, 12, 22, 6, 19, 10, 15, 4, 21, 13, 8, 17];
+  const ADV_ICON = { minutes: '⏱️', topArtist: '🎤', firstSong: '🌅', topHour: '🕰️', bestDay: '📅', artists: '👥', lastDec: '🎄', topCountry: '🗺️', nightOwl: '🦉', topSongYear: '🏆', weekday: '📆', repeat: '🔁', albums: '💿', earlyBird: '🐦', discovery: '🧭', bestMonth: '📈', december: '❄️', fallback: '✨' };
+  const advToday = () => (adv.state?.active && adv.state.date <= 24 ? adv.state.doors[adv.state.today - 1] : null);
+  const advPending = () => (adv.state?.active ? adv.state.doors.filter((d) => d.available && !d.open).length : 0);
+  async function loadAdvent() {
+    if (!state.spotify) return;
+    try { adv.state = await api('/api/advent'); renderAdventEntry(); maybeShowAdvent(); } catch { /* nur ein Extra */ }
+  }
+  function renderAdventEntry() {
+    const el = $('#advent-entry');
+    if (!el) return;
+    const n = advPending();
+    if (!n) { el.hidden = true; return; }
+    // direkt unter das gerade sichtbare Rückblick-Element (Dezember: großer Hinweis oben, sonst Kachel)
+    const promo = $('#wrapped-promo'); const entry = $('#wr-entry');
+    const ref = promo && !promo.hidden ? promo : entry && !entry.hidden ? entry : null;
+    if (ref && ref.nextElementSibling !== el) ref.after(el);
+    const today = advToday();
+    const label = today && !today.open ? t('adv.openToday', { n: today.day }) : t(n === 1 ? 'adv.waitingOne' : 'adv.waiting', { n });
+    el.innerHTML = `<button type="button" class="advent-btn" data-advent-open><span class="advent-btn-ico" aria-hidden="true">🎄</span><span>${esc(label)}</span><span class="advent-btn-go" aria-hidden="true">›</span></button>`;
+    el.hidden = false;
+  }
+  function maybeShowAdvent(tries = 0) {
+    const today = advToday();
+    if (!today || today.open || store.get('advent-later') === todayKey()) return;
+    if (state.panel !== 'overview') return;
+    if ($$('dialog[open]').length || $('#story[open]')) { if (tries < 20) setTimeout(() => maybeShowAdvent(tries + 1), 3000); return; }
+    openAdvent();
+  }
+  const todayKey = () => new Date().toLocaleDateString('en-CA');
+  function openAdvent() {
+    const dlg = $('#advent-dialog');
+    if (!dlg || !adv.state?.active) return;
+    adv.result = null;
+    renderAdvent();
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+  function advTrack(tr, extra = '') {
+    return `<div class="adv-track">${imgOrPlaceholder(tr.image, tr.name)}<p><b>${esc(tr.name)}</b><small>${esc(tr.artists)}</small>${extra}</p>
+      <button type="button" class="otd-play" data-adv-play="${esc(tr.id)}" aria-label="${esc(t('adv.play'))}" title="${esc(t('adv.play'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>`;
+  }
+  function advContent(r) {
+    const d = r.data || {};
+    const date = (s) => (s ? longDate.format(parseDay(s.slice(0, 10))) : '');
+    if (r.kind === 'song') {
+      return `<p class="adv-kicker">💭 ${esc(t('adv.songKicker'))}</p>${advTrack(d.track)}<p class="adv-text">${esc(t('adv.song', { plays: fmt(d.plays), date: date(d.last) }))}</p>`;
+    }
+    if (r.kind === 'xmas') {
+      return `<p class="adv-big" aria-hidden="true">🎄</p><p class="adv-text">${esc(d?.hours ? t('adv.xmas', { hours: fmt(d.hours) }) : t('adv.xmasPlain'))}</p>
+        <p class="adv-actions"><button type="button" class="btn btn-primary" data-adv-wrapped>${esc(t('adv.wrapped'))}</button></p>`;
+    }
+    const k = r.key;
+    const v = { ...d, year: adv.state.year };
+    if (k === 'minutes' || k === 'topArtist' || k === 'bestMonth') { v.hours = fmt(d.hours); v.films = fmt(d.films); v.plays = fmt(d.plays); }
+    if (k === 'firstSong') { v.date = date(d.at); v.time = d.at ? new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' }).format(new Date(d.at)) : ''; }
+    if (k === 'topHour') v.hour = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric' }).format(new Date(2026, 0, 1, d.h));
+    if (k === 'bestDay' || k === 'repeat') v.date = date(d.day);
+    if (k === 'bestDay') v.minutes = fmt(d.minutes);
+    if (k === 'artists' || k === 'albums' || k === 'discovery') v.n = fmt(d.n);
+    if (k === 'lastDec') { v.year = d.year; v.plays = fmt(d.plays); }
+    if (k === 'topSongYear') v.plays = fmt(d.plays);
+    if (k === 'topCountry') { v.country = `${flag(d.code)} ${countryName(d.code)}`; v.n = fmt(d.n); }
+    if (k === 'weekday') v.day = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' }).format(new Date(2024, 0, d.d)); // 1.1.2024 = Montag
+    if (k === 'bestMonth') v.month = new Intl.DateTimeFormat(LOCALE, { month: 'long' }).format(new Date(2026, d.m - 1, 1));
+    if (k === 'december') { v.now = fmt(d.now); v.before = fmt(d.before); }
+    return `<p class="adv-big" aria-hidden="true">${ADV_ICON[k] || '✨'}</p>${d.track ? advTrack(d.track) : ''}<p class="adv-text">${esc(t(`adv.f.${k}`, v))}</p>
+      ${k === 'topCountry' ? `<p class="adv-actions"><button type="button" class="btn btn-ghost btn-xs" data-adv-worldmap>🗺️ ${esc(t('wm.title'))}</button></p>` : ''}`;
+  }
+  function renderAdvent() {
+    const el = $('#advent-body');
+    const s = adv.state;
+    if (!el || !s) return;
+    const today = advToday();
+    const r = adv.result;
+    const head = `<header class="adv-head"><p class="adv-kick">${esc(t('adv.kicker', { year: s.year }))}</p><h2 id="advent-title">${esc(t('adv.title'))}</h2>
+        ${r ? '' : `<p class="adv-sub">${esc(t('adv.sub'))}</p>`}</header>${CLOSE_BTN('adv-x')}`;
+    if (r) {
+      const nextDay = s.date < 24 ? s.date + 1 : null;
+      el.innerHTML = `${head}<div class="adv-reveal">
+          <p class="adv-door-no">${esc(t('adv.door', { n: r.day }))}</p>
+          <div class="adv-card">${advContent(r)}</div>
+          <p class="adv-reward">${r.first ? `🎁 ${esc(t('adv.reward'))} ${rewardChips(r.reward)}` : `<span class="muted small">${esc(t('adv.again'))}</span>`}</p>
+          ${nextDay && r.day === s.date && !advPending() ? `<p class="muted small adv-next">${esc(t('adv.tomorrow', { n: nextDay }))}</p>` : ''}
+          <div class="adv-foot"><button type="button" class="btn btn-ghost" data-adv-back>${esc(t('adv.back'))}</button>
+            ${advPending() ? `<button type="button" class="btn btn-primary" data-adv-next>${esc(t('adv.nextDoor'))}</button>` : `<button type="button" class="btn btn-primary" data-close-dialog>${esc(t('news.ok'))}</button>`}</div>
+        </div>`;
+      return;
+    }
+    const doors = ADV_ORDER.map((n) => s.doors[n - 1]).map((d) => {
+      const cls = ['adv-door', d.open ? 'open' : d.available ? 'ready' : 'locked', today?.day === d.day ? 'today' : '', d.day === 24 ? 'xmas' : '', `c${d.day % 5}`].filter(Boolean).join(' ');
+      const lbl = d.open ? `${t('adv.door', { n: d.day })} – ${t('adv.opened')}` : d.available ? t('adv.door', { n: d.day }) : t('adv.locked', { n: d.day });
+      return `<button type="button" class="${cls}" data-adv-door="${d.day}" aria-label="${esc(lbl)}" title="${esc(lbl)}"${d.available ? '' : ' aria-disabled="true"'}>
+          <span class="adv-in" aria-hidden="true">${d.open ? '★' : '✦'}</span><span class="adv-leaf" aria-hidden="true"><b>${d.day}</b></span></button>`;
+    }).join('');
+    el.innerHTML = `${head}<div class="adv-grid">${doors}</div>
+      <div class="adv-foot">${today && !today.open ? `<button type="button" class="btn btn-ghost" data-adv-later>${esc(t('adv.later'))}</button>
+        <button type="button" class="btn btn-primary" data-adv-door="${today.day}">${esc(t('adv.openToday', { n: today.day }))}</button>`
+        : `<button type="button" class="btn btn-primary" data-close-dialog>${esc(t('news.ok'))}</button>`}</div>`;
+  }
+  async function openAdventDoor(day) {
+    const d = adv.state?.doors?.[day - 1];
+    if (!d || adv.busy) return;
+    if (!d.available) { toast(t('adv.locked', { n: day })); return; }
+    adv.busy = true;
+    const btn = $(`#advent-body .adv-grid [data-adv-door="${day}"]`);
+    if (btn && !d.open) btn.classList.add('opening');
+    try {
+      const [res] = await Promise.all([api(`/api/advent/${day}/open`, { method: 'POST' }), new Promise((r) => setTimeout(r, btn && !d.open && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 750 : 0))]);
+      d.open = true;
+      adv.result = res;
+      renderAdvent();
+      $('#advent-dialog').scrollTop = 0;
+      renderAdventEntry();
+      if (res.first) loadRecords();
+    } catch (err) {
+      btn?.classList.remove('opening');
+      toast(errMsg(err), true);
+    } finally { adv.busy = false; }
+  }
+  $('#advent-entry')?.addEventListener('click', (e) => { if (e.target.closest('[data-advent-open]')) openAdvent(); });
+  $('#advent-dialog')?.addEventListener('click', (e) => {
+    const dlg = $('#advent-dialog');
+    if (e.target === dlg || e.target.closest('[data-close-dialog]')) { dlg.close(); return; }
+    if (e.target.closest('[data-adv-later]')) { store.set('advent-later', todayKey()); dlg.close(); return; }
+    if (e.target.closest('[data-adv-back]')) { adv.result = null; renderAdvent(); return; }
+    if (e.target.closest('[data-adv-next]')) {
+      const next = advToday() && !advToday().open ? advToday() : adv.state.doors.find((x) => x.available && !x.open);
+      if (next) { adv.result = null; renderAdvent(); openAdventDoor(next.day); }
+      return;
+    }
+    if (e.target.closest('[data-adv-wrapped]')) { dlg.close(); playWrappedStory(); return; }
+    if (e.target.closest('[data-adv-worldmap]')) { dlg.close(); setTimeout(openWorldMap, 50); return; }
+    const pl = e.target.closest('[data-adv-play]');
+    if (pl) { playTrackPreview(pl.dataset.advPlay, pl); return; }
+    const door = e.target.closest('[data-adv-door]');
+    if (door) openAdventDoor(Number(door.dataset.advDoor));
+  });
+  $('#advent-dialog')?.addEventListener('close', () => { try { if (String(recPlayer.key || '').startsWith('track:')) stopRecordSong(true); } catch { /* nichts */ } });
 
   // Hörprobe eines Songs (läuft über den Platten-Player → stoppt beim Verlassen automatisch)
   function playTrackPreview(id, btn, hint = null) {

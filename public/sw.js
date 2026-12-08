@@ -10,7 +10,7 @@ font:16px system-ui,sans-serif;text-align:center;padding:24px}p{color:#7d877f}</
 <body><div><h1>Keine Verbindung</h1><p>Spotlfy braucht eine Internetverbindung. Versuche es gleich noch einmal.</p></div></body></html>`;
 
 // Nicht zwischenspeichern: Audio, Live-Daten, Downloads, Spiel-Runden
-const NO_CACHE = /^\/api\/(me\/export|preview|studio|export|now-playing|nowplaying|auth|admin|push|records\/(buy|open|earn))/;
+const NO_CACHE = /^\/api\/(me\/export|preview|studio|export|now-playing|nowplaying|auth|admin|push|advent|records\/(buy|open|earn))/;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil((async () => {

@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08q',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🎄',
+        t: ['Musik-Adventskalender', 'Music advent calendar', 'Calendrier de l’Avent musical', 'Calendario de Adviento musical', 'Calendario dell’Avvento musicale', 'Musikalisk adventskalender', 'Musik-julekalender'],
+        d: ['Bis Heiligabend jeden Tag ein Türchen mit etwas über deine Musik – vergessene Lieblingssongs inklusive – und Noten für deine Sammlung.', 'Until Christmas Eve, one door a day with something about your music – forgotten favourites included – plus notes for your collection.', 'Jusqu’au 24, une case par jour avec un détail sur ta musique – y compris des favoris oubliés – et des notes pour ta collection.', 'Hasta Nochebuena, una ventanita al día con algo sobre tu música –incluidas canciones favoritas olvidadas– y notas para tu colección.', 'Fino alla Vigilia, una finestrella al giorno con qualcosa sulla tua musica – compresi preferiti dimenticati – e note per la tua collezione.', 'Fram till julafton en lucka om dagen med något om din musik – bortglömda favoriter inräknade – och noter till din samling.', 'Frem til juleaften en låge om dagen med noget om din musik – også glemte favoritter – og noder til din samling.'],
+        go: 'overview',
+      },
+    ],
+  },
+  {
     id: '2026-12-08p',
     date: '2026-12-08',
     items: [

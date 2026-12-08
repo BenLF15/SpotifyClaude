@@ -21,6 +21,7 @@ import * as concerts from './concerts.js';
 import * as push from './push.js';
 import { videoFor } from './videos.js';
 import { worldMap } from './worldmap.js';
+import { adventState, openDoor } from './advent.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -706,6 +707,8 @@ api.post('/me/concerts', express.json({ limit: '2kb' }), wrap(async (req, res) =
   await concerts.saveConcertLocation(req.account.id, req.body || {});
   res.json({ ok: true, location: await concerts.concertLocation(req.account.id) });
 }));
+api.get('/advent', wrap(async (req, res) => { res.set('Cache-Control', 'no-store'); res.json(await adventState(req.account)); }));
+api.post('/advent/:day/open', wrap(async (req, res) => { res.set('Cache-Control', 'no-store'); res.json(await openDoor(req.account, req.params.day)); }));
 api.get('/worldmap', wrap(async (req, res) => res.json(await worldMap(req.sid))));
 api.get('/onthisday', wrap(async (req, res) => res.json(await features.onThisDay(req.sid))));
 api.get('/milestones', wrap(async (req, res) => res.json(await features.milestones(req.sid, req.account.milestones_seen || []))));
