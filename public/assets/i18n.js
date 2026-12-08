@@ -697,7 +697,6 @@
     'detail.minutesPerMonth': ['Minuten pro Monat', 'Minutes per month', 'Minutes par mois', 'Minutos por mes', 'Minuti al mese', 'Minuter per månad', 'Minutter pr. måned'],
     'detail.playsPerMonth': ['Plays pro Monat', 'Plays per month', 'Écoutes par mois', 'Reproducciones por mes', 'Ascolti al mese', 'Spelningar per månad', 'Afspilninger pr. måned'],
     'detail.topSongs': ['Deine meistgehörten Songs', 'Your most played songs', 'Tes titres les plus écoutés', 'Tus canciones más escuchadas', 'I tuoi brani più ascoltati', 'Dina mest spelade låtar', 'Dine mest afspillede sange'],
-    'detail.recent': ['Zuletzt gehört', 'Recently played', 'Écoutes récentes', 'Escuchada recientemente', 'Ascolti recenti', 'Senast spelad', 'Senest afspillet'],
     'detail.notFound': ['Dazu gibt es noch keine Plays in deinem Verlauf.', 'There are no plays for this in your history yet.', 'Aucune écoute dans ton historique pour l’instant.', 'Todavía no hay reproducciones en tu historial.', 'Non ci sono ancora ascolti nella tua cronologia.', 'Det finns inga spelningar i din historik än.', 'Der er endnu ingen afspilninger i din historik.'],
 
     // Suche

@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08e',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🧹',
+        t: ['Song-Details aufgeräumt', 'Song details tidied up', 'Détails du titre allégés', 'Detalles de canción más limpios', 'Dettagli del brano più puliti', 'Låtdetaljer städade', 'Sangdetaljer ryddet op'],
+        d: ['Die Liste mit Datum und Uhrzeit der letzten Wiedergaben ist weg.', 'The list of dates and times of recent plays is gone.', 'La liste des dates et heures des dernières écoutes a disparu.', 'Se ha quitado la lista con fecha y hora de las últimas escuchas.', 'La lista con data e ora degli ultimi ascolti è stata rimossa.', 'Listan med datum och tid för senaste lyssningar är borta.', 'Listen med dato og tid for de seneste afspilninger er væk.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08c',
     date: '2026-12-08',
     items: [

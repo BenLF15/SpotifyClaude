@@ -472,14 +472,13 @@ export async function trackDetail(userId, trackId) {
   );
   const tr = rows[0];
   if (!tr || !tr.plays) throw new UserError('Nicht gefunden.', 404, 'notFound');
-  const [rank, fav, monthly, recent] = await Promise.all([
+  const [rank, fav, monthly] = await Promise.all([
     query(
       `SELECT count(*) + 1 AS rank FROM (SELECT count(*) AS c FROM plays WHERE user_id = $1 GROUP BY track_id) x WHERE c > $2`,
       [userId, tr.plays],
     ),
     favourites(userId, 't.id = $3', [trackId]),
     monthlySeries(userId, 't.id = $3', [trackId]),
-    query('SELECT played_at FROM plays WHERE user_id = $1 AND track_id = $2 ORDER BY played_at DESC LIMIT 8', [userId, trackId]),
   ]);
   return {
     type: 'track',
@@ -487,7 +486,6 @@ export async function trackDetail(userId, trackId) {
     rank: rank.rows[0].rank,
     favourite: fav,
     monthly,
-    recent: recent.rows.map((r) => r.played_at),
     url: `https://open.spotify.com/track/${encodeURIComponent(tr.id)}`,
   };
 }

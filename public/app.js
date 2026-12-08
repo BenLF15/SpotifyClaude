@@ -2860,8 +2860,7 @@
                <div class="rb-main"><div class="rb-title">${esc(x.name)}</div><div class="rb-bar"><span data-w="${Math.max(3, (x.plays / maxPlays) * 100)}"></span></div></div>
                <div class="rb-val">${fmt(x.plays)}×<small>${fmt(x.minutes)} ${esc(t('unit.min'))}</small></div>
              </li>`).join('')}</ol>`
-        : `<h3 class="detail-h">${esc(t('detail.recent'))}</h3>
-           <ul class="detail-recent">${(d.recent || []).map((r) => `<li>${esc(dateTimeFmt.format(new Date(r)))}</li>`).join('')}</ul>`}
+        : ''}
       ${d.url ? `<a class="btn btn-primary detail-open" href="${esc(d.url)}" target="_blank" rel="noopener">${LINK_ICON}<span>${esc(t('np.open'))}</span></a>` : ''}`;
     growBars($('#detail-body'), '.rb-bar span');
     const { labels, values } = fillMonths(d.monthly || [], isArtist ? 'minutes' : 'plays');
