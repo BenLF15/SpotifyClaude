@@ -1186,7 +1186,10 @@
     if (o.initial) onData(o.initial, true);
     else setStatus(t('stage.nothing'), false);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
-    fullscreen(true);
+    // Auf Handys/Tablets nicht automatisch in den Vollbildmodus: Chrome blendet dabei jedes Mal den Hinweis
+    // „Zum Beenden des Vollbildmodus …“ ein, den eine Webseite nicht unterdrücken darf. Die Stage füllt den
+    // Bildschirm ohnehin; als installierte App (Startbildschirm) ohne Adressleiste. „Vollbild“ geht weiter per Knopf.
+    if (!matchMedia('(pointer: coarse)').matches) fullscreen(true);
     wake();
     $('home').focus({ preventScroll: true });
     schedule(o.initial ? 1200 : 0);

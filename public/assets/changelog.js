@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08i',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🖥️',
+        t: ['Stage ohne Vollbild-Hinweis', 'Stage without full-screen notice', 'Scène sans avis plein écran', 'Escenario sin aviso de pantalla completa', 'Palco senza avviso schermo intero', 'Scenen utan helskärmsmeddelande', 'Scenen uden fuldskærmsbesked'],
+        d: ['Auf dem Handy öffnet die Stage nicht mehr automatisch im Vollbild – damit entfällt Chromes Hinweis. Vollbild geht weiter per Knopf.', 'On phones the stage no longer opens in full screen automatically, so Chrome’s notice is gone. Full screen still works via the button.', 'Sur téléphone, la scène ne s’ouvre plus automatiquement en plein écran, donc plus d’avis de Chrome. Le bouton plein écran reste disponible.', 'En el móvil el escenario ya no se abre a pantalla completa automáticamente, así que desaparece el aviso de Chrome. El botón sigue funcionando.', 'Sul telefono il palco non si apre più a schermo intero da solo, quindi niente avviso di Chrome. Lo schermo intero resta disponibile col pulsante.', 'På mobilen öppnas scenen inte längre automatiskt i helskärm, så Chromes meddelande försvinner. Helskärm finns kvar via knappen.', 'På mobilen åbner scenen ikke længere automatisk i fuld skærm, så Chromes besked forsvinder. Fuld skærm virker stadig via knappen.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08h',
     date: '2026-12-08',
     items: [
