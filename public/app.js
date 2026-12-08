@@ -2640,6 +2640,11 @@
             <span class="np-sub">${esc(tr.artists)}<span class="np-count"></span></span>
           </span>
         </button>
+        <span class="np-ctl"${np.ctlOff ? ' hidden' : ''}>
+          <button type="button" data-np="previous" aria-label="${esc(t('stage.ctlPrev'))}" title="${esc(t('stage.ctlPrev'))}">${NP_ICON.prev}</button>
+          <button type="button" data-np="toggle"></button>
+          <button type="button" data-np="next" aria-label="${esc(t('stage.ctlNext'))}" title="${esc(t('stage.ctlNext'))}">${NP_ICON.next}</button>
+        </span>
         <a class="np-open" href="${esc(tr.url)}" target="_blank" rel="noopener" title="${esc(t('np.open'))}" aria-label="${esc(t('np.open'))}">${LINK_ICON}</a>
         <span class="np-progress" aria-hidden="true"><span></span></span>`;
       el.classList.remove('np-in');
@@ -2647,10 +2652,42 @@
       el.classList.add('np-in');
     }
     el.classList.toggle('paused', !d.is_playing);
+    const tg = $('[data-np=toggle]', el);
+    if (tg && tg.dataset.on !== String(d.is_playing)) {
+      tg.dataset.on = String(d.is_playing); tg.innerHTML = d.is_playing ? NP_ICON.pause : NP_ICON.play;
+      const lbl = t(d.is_playing ? 'stage.ctlPause' : 'stage.ctlPlay'); tg.setAttribute('aria-label', lbl); tg.title = lbl;
+    }
     $('.np-state', el).textContent = t(d.is_playing ? 'np.playing' : 'np.paused');
     $('.np-count', el).textContent = ` · ${d.timesPlayed ? t('np.times', { n: fmt(d.timesPlayed) }) : t('np.first')}`;
     el.hidden = false;
     updateNpProgress();
+  }
+
+  // Weiter / Zurück / Pause direkt aus der Karte
+  const NP_ICON = {
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.4v14H6zM20 5.6v12.8L9.4 12z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM4 5.6v12.8L14.6 12z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>',
+  };
+  async function npControl(action) {
+    const d = np.data;
+    if (np.ctlBusy || !d?.playing) return;
+    if (action === 'toggle') action = d.is_playing ? 'pause' : 'play';
+    np.ctlBusy = true;
+    try {
+      await api(`/api/player/${action}`, { method: 'POST' });
+      if (action === 'play' || action === 'pause') {
+        d.progress_ms = Math.min(d.duration_ms, d.progress_ms + (d.is_playing ? Date.now() - np.fetchedAt : 0)); np.fetchedAt = Date.now();
+        d.is_playing = action === 'play'; renderNowPlaying();
+      }
+      setTimeout(pollNowPlaying, 500); setTimeout(pollNowPlaying, 1700);
+    } catch (err) {
+      toast(err.key && I.D[`err.${err.key}`] ? t(`err.${err.key}`) : t('err.playerFailed'), true);
+      if (err.key === 'playerPremium') { np.ctlOff = true; const c = $('#now-playing .np-ctl'); if (c) c.hidden = true; }
+    } finally {
+      setTimeout(() => { np.ctlBusy = false; }, 350);
+    }
   }
 
   function updateNpProgress() {
@@ -6157,6 +6194,8 @@
     document.addEventListener('click', (e) => {
       const cd = e.target.closest('[data-close-dialog]');
       if (cd) { cd.closest('dialog')?.close(); return; }
+      const npc = e.target.closest('[data-np]');
+      if (npc) { npControl(npc.dataset.np); return; }
       if (e.target.closest('[data-stage]')) { openStage(); return; }
       const dtr = e.target.closest('[data-detail-track]');
       if (dtr) { openDetail('track', dtr.dataset.detailTrack); return; }

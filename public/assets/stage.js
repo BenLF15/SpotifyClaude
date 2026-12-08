@@ -56,6 +56,12 @@
         <div class="stage-bar"><b data-s="bar"></b></div>
         <div class="stage-time"><span data-s="tnow">0:00</span><span data-s="tdur">0:00</span></div>
       </section>
+      <div class="stage-play stage-ui" data-s="play" hidden>
+        <button type="button" class="stage-ic" data-s="pPrev"></button>
+        <button type="button" class="stage-ic stage-pp" data-s="pToggle"></button>
+        <button type="button" class="stage-ic" data-s="pNext"></button>
+      </div>
+      <div class="stage-msg" data-s="msg" role="status" hidden></div>
       <div class="stage-vprompt stage-ui" data-s="vprompt" hidden>
         <b data-s="vpH"></b><small data-s="vpN"></small>
         <div class="stage-ctl"><button type="button" class="stage-pri" data-s="vyes"></button><button type="button" data-s="vno"></button></div>
@@ -82,6 +88,10 @@
     $('vyes').onclick = () => setVideoPref(true);
     $('vno').onclick = () => setVideoPref(false);
     $('fs').onclick = () => fullscreen();
+    $('pPrev').onclick = () => control('previous');
+    $('pNext').onclick = () => control('next');
+    $('pToggle').onclick = () => control('toggle');
+    $('pPrev').innerHTML = ICON.prev; $('pNext').innerHTML = ICON.next;
     $('scene').onclick = () => openPicker();
     $('closePick').onclick = () => closePicker();
     $('picker').addEventListener('click', (e) => { if (e.target === $('picker')) closePicker(); });
@@ -105,6 +115,8 @@
     $('vpH').textContent = t('stage.videoAvail'); $('vpN').textContent = t('stage.videoNote');
     $('vyes').textContent = t('stage.videoPlay'); $('vno').textContent = t('stage.videoNo');
     $('picker').setAttribute('aria-label', t('stage.pick'));
+    $('pPrev').setAttribute('aria-label', t('stage.ctlPrev')); $('pPrev').title = `${t('stage.ctlPrev')} (P)`;
+    $('pNext').setAttribute('aria-label', t('stage.ctlNext')); $('pNext').title = `${t('stage.ctlNext')} (N)`;
   }
 
   // ------------------------------------------------------------ Zustand
@@ -650,6 +662,9 @@
     else if (k === 'a' || k === 'A') choose(st.auto ? st.scene : 'gen');
     else if (k === 'i' || k === 'I') toggleDetails();
     else if ((k === 'v' || k === 'V') && vid.id) setVideoPref(!videoPref());
+    else if (k === ' ' || k === 'Spacebar') control('toggle');
+    else if (k === 'n' || k === 'N') control('next');
+    else if (k === 'p' || k === 'P') control('previous');
     else return;
     e.preventDefault();
   }
@@ -864,6 +879,51 @@
     if (Math.abs(st.progress - expectedMs) > 4000) ytCmd('seekTo', [st.progress / 1000, true]);
   }
 
+  // ------------------------------------------------------------ Wiedergabe steuern (über /api/player)
+  const ICON = {
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.4v14H6zM20 5.6v12.8L9.4 12z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM4 5.6v12.8L14.6 12z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>',
+  };
+  let ctlBusy = false; let ctlOff = false; let msgT = 0;
+  function renderPlay() {
+    if (!root) return;
+    $('play').hidden = ctlOff || !np?.playing;
+    $('pToggle').innerHTML = st.playing ? ICON.pause : ICON.play;
+    const lbl = t(st.playing ? 'stage.ctlPause' : 'stage.ctlPlay'); $('pToggle').setAttribute('aria-label', lbl); $('pToggle').title = `${lbl} (␣)`;
+  }
+  function showMsg(txt) {
+    const m = $('msg'); m.textContent = txt; m.hidden = false;
+    clearTimeout(msgT); msgT = setTimeout(() => { m.hidden = true; }, 4000);
+  }
+  async function control(action) {
+    if (ctlBusy || ctlOff || !np?.playing) return;
+    if (action === 'toggle') action = st.playing ? 'pause' : 'play';
+    ctlBusy = true; wake();
+    try {
+      const res = await fetch(`/api/player/${action}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw d;
+      if (action === 'play' || action === 'pause') {
+        // sofort umschalten, die nächste Abfrage bestätigt es
+        const now = performance.now(); const was = st.playing;
+        st.progress = progressMs(now); st.stamp = now; st.playing = action === 'play'; np.is_playing = st.playing;
+        syncVideo(was, st.progress); renderPlay(); setStatusLive();
+        schedule(900);
+      } else {
+        // Spotify braucht einen Moment, bis der neue Song gemeldet wird – zweimal kurz nachfragen
+        schedule(400); setTimeout(() => { if (isOpen) schedule(0); }, 1600);
+      }
+    } catch (e) {
+      const key = e?.key;
+      showMsg(I.D[`err.${key}`] ? t(`err.${key}`) : t('err.playerFailed'));
+      if (key === 'playerPremium') { ctlOff = true; renderPlay(); }
+    } finally {
+      setTimeout(() => { ctlBusy = false; }, 350);
+    }
+  }
+
   // ------------------------------------------------------------ Spotify verfolgen
   let pollT = 0;
   function schedule(ms) { clearTimeout(pollT); if (isOpen) pollT = setTimeout(poll, ms); }
@@ -914,6 +974,7 @@
       st.playing = false;
       if (!st.key) { $('title').textContent = t('stage.nothing'); $('artist').textContent = t('stage.nothingSub'); $('genre').textContent = ''; }
       setStatus(t('stage.nothing'), false);
+      renderPlay();
       return;
     }
     const tr = d.track;
@@ -939,6 +1000,7 @@
       loadVideo(tr);
     } else syncVideo(wasPlaying, expected);
     setStatusLive();
+    renderPlay();
   }
 
   // ------------------------------------------------------------ Öffnen / Schließen

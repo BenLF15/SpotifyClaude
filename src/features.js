@@ -3,7 +3,7 @@
 import { refreshCollectionImages } from './covers.js';
 import { config } from './config.js';
 import { query, withTransaction } from './db.js';
-import { bestImage, missingScopes, spotifyGet, spotifyPost } from './spotify.js';
+import { bestImage, missingScopes, spotifyGet, spotifyPost, spotifySend } from './spotify.js';
 import { ARTIST_LOOKUP, SINCE, genres as genreStats, overview, topArtists, topTracks } from './stats.js';
 import { todayLocal } from './sync.js';
 import { UserError } from './users.js';
@@ -794,13 +794,14 @@ export const PLAYLIST_SCOPES = ['playlist-modify-private'];
 export const NOW_PLAYING_SCOPES = ['user-read-currently-playing'];
 export const PLAYLIST_READ_SCOPES = ['playlist-read-private'];
 export const LIBRARY_SCOPES = ['user-library-read']; // „Lieblingssongs“
+export const CONTROL_SCOPES = ['user-modify-playback-state']; // Weiter/Zurück/Pause
 
 async function userScope(userId) {
   const { rows } = await query('SELECT scope FROM users WHERE id = $1', [userId]);
   return rows[0]?.scope || '';
 }
 
-export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES, ...PLAYLIST_READ_SCOPES, ...LIBRARY_SCOPES]);
+export const missingScopesFor = (scope) => missingScopes(scope, [...NOW_PLAYING_SCOPES, ...PLAYLIST_SCOPES, ...PLAYLIST_READ_SCOPES, ...LIBRARY_SCOPES, ...CONTROL_SCOPES]);
 
 // Spotify hat im Feb. 2026 Pfade umbenannt – neue Pfade zuerst, alte als Rückfall.
 async function postWithFallback(userId, paths, body) {
@@ -905,6 +906,32 @@ export async function nowPlaying(userId, maxAge = 10_000) {
   nowCache.set(userId, { at: Date.now(), data });
   if (nowCache.size > 500) nowCache.clear();
   return data;
+}
+
+// ================================================================ Wiedergabe steuern (Weiter, Zurück, Pause)
+// Spotify gibt diese Befehle offiziell nur für Premium frei. Wir versuchen es bei jedem Konto und
+// melden eine Ablehnung verständlich zurück, statt Free-Konten die Knöpfe von vornherein zu verweigern.
+const PLAYER = { next: ['POST', '/me/player/next'], previous: ['POST', '/me/player/previous'], play: ['PUT', '/me/player/play'], pause: ['PUT', '/me/player/pause'] };
+
+export async function playerControl(userId, action) {
+  const cmd = PLAYER[action];
+  if (!cmd) throw new UserError('Unbekannter Befehl.', 400, 'notFound');
+  if (missingScopes(await userScope(userId), CONTROL_SCOPES).length) throw new UserError('Zum Steuern muss Spotify neu verbunden werden.', 409, 'needsReauth');
+  try {
+    await spotifySend(userId, cmd[0], cmd[1]);
+  } catch (err) {
+    if (err.code === 'AUTH_EXPIRED') throw err;
+    const msg = String(err.message || '');
+    if (/PREMIUM_REQUIRED/i.test(msg)) throw new UserError('Spotify erlaubt das Steuern für dieses Konto nicht (Premium nötig).', 403, 'playerPremium');
+    if (err.status === 404 || /NO_ACTIVE_DEVICE/i.test(msg)) throw new UserError('Gerade ist kein Spotify-Gerät aktiv.', 404, 'playerNoDevice');
+    if (err.status === 401 || (err.status === 403 && /scope/i.test(msg))) throw new UserError('Zum Steuern muss Spotify neu verbunden werden.', 409, 'needsReauth');
+    if (err.status === 403) throw new UserError('Spotify hat den Befehl abgelehnt.', 403, 'playerDenied');
+    if (err.status === 429) throw new UserError('Zu viele Befehle – kurz warten.', 429, 'playerBusy');
+    console.warn('[player]', msg);
+    throw new UserError('Spotify hat nicht reagiert.', 502, 'playerFailed');
+  }
+  nowCache.delete(userId); // nächste Abfrage zeigt sofort den neuen Stand
+  return { ok: true };
 }
 
 // ================================================================ Datenexport (DSGVO Art. 15/20)

@@ -120,6 +120,11 @@ export function spotifyPost(userId, pathOrUrl, body, opts = {}) {
   return spotifyRequest(userId, 'POST', pathOrUrl, body, { retries: 2, ...opts });
 }
 
+/** Befehl ohne Antwortinhalt (PUT/POST), z. B. Wiedergabe steuern – nur ein Versuch, damit nichts doppelt ausgelöst wird. */
+export function spotifySend(userId, method, pathOrUrl) {
+  return spotifyRequest(userId, method, pathOrUrl, undefined, { retries: 1, maxWait: 5 });
+}
+
 async function spotifyRequest(userId, method, pathOrUrl, body, { retries = 4, maxWait = 120 } = {}) {
   const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${API}${pathOrUrl}`;
   let token = await getAccessToken(userId);

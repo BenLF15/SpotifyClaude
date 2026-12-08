@@ -721,6 +721,11 @@ api.get('/now-playing', wrap(async (req, res) => {
   // fresh=1: die Now Playing Stage fragt alle paar Sekunden und braucht aktuelle Daten
   res.json(await features.nowPlaying(req.sid, req.query.fresh === '1' ? 1500 : 10_000));
 }));
+// Wiedergabe steuern: next | previous | play | pause
+api.post('/player/:action', wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await features.playerControl(req.sid, String(req.params.action)));
+}));
 api.get('/playlists', wrap(async (req, res) => res.json({ items: await features.recentPlaylists(req.account.id) })));
 api.post(
   '/playlists',

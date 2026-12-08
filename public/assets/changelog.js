@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08b',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '⏭️',
+        t: ['Songs skippen', 'Skip songs', 'Passer des titres', 'Saltar canciones', 'Saltare i brani', 'Hoppa över låtar', 'Spring sange over'],
+        d: ['Weiter, Zurück und Pause direkt in „Läuft gerade“ und auf der Stage (Tasten N, P, Leertaste). Dafür Spotify einmal neu verbinden.', 'Next, previous and pause right in “Now playing” and on the stage (keys N, P, space). Reconnect Spotify once for this.', 'Suivant, précédent et pause dans « En cours de lecture » et sur la scène (touches N, P, espace). Reconnecte Spotify une fois.', 'Siguiente, anterior y pausa en «Reproduciendo ahora» y en el escenario (teclas N, P, espacio). Vuelve a conectar Spotify una vez.', 'Avanti, indietro e pausa in «In riproduzione» e sul palco (tasti N, P, spazio). Ricollega Spotify una volta.', 'Nästa, föregående och paus direkt i ”Spelas nu” och på scenen (tangenterna N, P, mellanslag). Anslut Spotify igen en gång.', 'Næste, forrige og pause direkte i ”Afspilles nu” og på scenen (tasterne N, P, mellemrum). Forbind Spotify igen én gang.'],
+        go: 'overview',
+      },
+    ],
+  },
+  {
     id: '2026-12-08a',
     date: '2026-12-08',
     items: [

@@ -4121,3 +4121,25 @@ html.stage-open, html.stage-open body { overflow: hidden; }
 .stage-vprompt[hidden] { display: none; }
 .stage-vprompt small { color: var(--stage-dim); font-size: 13px; }
 .stage-vprompt .stage-ctl { justify-content: center; margin-top: 6px; }
+
+/* Stage: Wiedergabe steuern (unten mittig, verschwindet mit den anderen Knöpfen) */
+.stage-play { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 16px; align-items: center; z-index: 3; }
+.stage-play[hidden] { display: none; }
+.stage .stage-play button { width: 54px; height: 54px; min-width: 54px; padding: 0; display: grid; place-items: center; }
+.stage .stage-play .stage-pp { width: 66px; height: 66px; background: rgba(255, 255, 255, 0.92); color: #0b0614; border-color: transparent; }
+.stage-play svg { width: 22px; height: 22px; fill: currentColor; }
+.stage .stage-play .stage-pp svg { width: 26px; height: 26px; }
+.stage-msg { position: absolute; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 84px); transform: translateX(-50%); z-index: 4; width: max-content; max-width: min(460px, calc(100% - 32px));
+  padding: 10px 16px; border-radius: 14px; background: rgba(16, 13, 28, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 14px; text-align: center; animation: stage-rise 0.3s ease; }
+.stage-msg[hidden] { display: none; }
+.stage-vprompt { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 84px); }
+.stage.details .stage-info { padding-bottom: 110px; }
+/* „Läuft gerade“-Karte: Weiter/Zurück/Pause */
+.np-ctl { display: flex; align-items: center; gap: 2px; flex: none; }
+.np-ctl[hidden] { display: none; }
+.np-ctl button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 0; background: none; color: var(--text-2); cursor: pointer; padding: 0; }
+.np-ctl button:hover { background: var(--surface-3); color: var(--text); }
+.np-ctl button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.np-ctl button[data-np='toggle'] { color: var(--text); }
+.np-ctl svg { width: 18px; height: 18px; fill: currentColor; }
+@media (max-width: 420px) { .np-ctl [data-np='previous'] { display: none; } }
