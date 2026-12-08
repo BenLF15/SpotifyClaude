@@ -7,6 +7,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08p',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🗺️',
+        t: ['Weltkarte aufgeräumt', 'World map tidied up', 'Carte du monde allégée', 'Mapa del mundo más ordenado', 'Mappa del mondo più ordinata', 'Världskartan städad', 'Verdenskortet ryddet op'],
+        d: ['Auf der Startseite steht nur noch die Karte. Tippe darauf für Länder, Künstler und Tipps.', 'The home page now shows just the map. Tap it for countries, artists and tips.', 'L’accueil n’affiche plus que la carte. Touche-la pour les pays, artistes et idées.', 'En el inicio solo aparece el mapa. Tócalo para ver países, artistas y sugerencias.', 'In home c’è solo la mappa. Toccala per paesi, artisti e consigli.', 'Startsidan visar nu bara kartan. Tryck på den för länder, artister och tips.', 'Forsiden viser nu kun kortet. Tryk på det for lande, kunstnere og tips.'],
+        go: 'overview',
+      },
+    ],
+  },
+  {
     id: '2026-12-08o',
     date: '2026-12-08',
     items: [

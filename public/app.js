@@ -4494,6 +4494,7 @@
   }
   function openDeepLink(open) {
     if (open === 'night') { openNight(); return; }
+    if (open === 'worldmap') { openWorldMap(); return; }
     if (open === 'records') { openRecordsTab('shop'); return; }
     if (PANELS.includes(open)) { showPanel(open); window.scrollTo({ top: 0, behavior: 'auto' }); }
   }
@@ -4577,6 +4578,7 @@
     el.hidden = false;
   }
   // ------------------------------------------------------------ Musik-Weltkarte
+  // Startseite: kleine Kachel nur mit Karte → Tippen öffnet die volle Ansicht (Regionen, Länder, Künstler, Tipps)
   const wm = { data: null, geo: null, loading: false, sel: null, region: 'world', all: false };
   const flag = (c) => (/^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((ch) => 0x1f1a5 + ch.charCodeAt(0))) : '🏳️');
   let regionNames = null;
@@ -4587,58 +4589,100 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208o').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261208q').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
+      if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
   }
-  function renderWorldMap() {
-    const el = $('#wm-card');
-    if (!el) return;
+  // Karte als SVG; interactive = Länder antippbar und mit Namen (Tooltip)
+  function worldSvg(interactive) {
     const d = wm.data; const g = wm.geo;
-    if (!d || !g || !d.totalPlays) { el.hidden = true; return; }
     const by = new Map(d.countries.map((c) => [c.code, c]));
     const max = d.countries[0]?.plays || 1;
     // Stufen 1–5 nach Wiedergaben (logarithmisch, damit auch kleine Länder sichtbar sind)
     const lvl = (c) => (c ? Math.max(1, Math.min(5, Math.ceil((Math.log(c.plays + 1) / Math.log(max + 1)) * 5))) : 0);
-    const vb = wm.region === 'world' ? [0, 0, g.w, g.h] : g.regions[wm.region];
+    const region = interactive ? wm.region : 'world';
+    const vb = region === 'world' ? [0, 0, g.w, g.h] : g.regions[region];
+    const tip = (code, c) => (interactive ? `<title>${esc(countryName(code))}${c ? ` · ${esc(t('wm.plays', { n: fmt(c.plays) }))}` : ''}</title>` : '');
+    const sel = (code) => (interactive && wm.sel === code ? ' sel' : '');
     const shapes = Object.entries(g.paths).map(([code, dd]) => {
       const c = by.get(code);
-      return `<path d="${dd}" data-wm="${code}" class="wm-l${lvl(c)}${wm.sel === code ? ' sel' : ''}"><title>${esc(countryName(code))}${c ? ` · ${esc(t('wm.plays', { n: fmt(c.plays) }))}` : ''}</title></path>`;
+      return `<path d="${dd}"${interactive ? ` data-wm="${code}"` : ''} class="wm-l${lvl(c)}${sel(code)}">${tip(code, c)}</path>`;
     }).join('');
     const dots = Object.entries(g.dots).filter(([code]) => by.has(code)).map(([code, [x, y]]) => {
       const c = by.get(code);
-      return `<circle cx="${x}" cy="${y}" r="${wm.region === 'world' ? 4 : 2.2}" data-wm="${code}" class="wm-dot wm-l${lvl(c)}${wm.sel === code ? ' sel' : ''}"><title>${esc(countryName(code))} · ${esc(t('wm.plays', { n: fmt(c.plays) }))}</title></circle>`;
+      return `<circle cx="${x}" cy="${y}" r="${region === 'world' ? 4 : 2.2}"${interactive ? ` data-wm="${code}"` : ''} class="wm-dot wm-l${lvl(c)}${sel(code)}">${tip(code, c)}</circle>`;
     }).join('');
+    return `<svg viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" ${interactive ? `role="img" aria-label="${esc(t('wm.title'))}"` : 'aria-hidden="true"'}>${shapes}${dots}</svg>`;
+  }
+  const wmSub = (d) => [t(d.countries.length === 1 ? 'wm.countriesOne' : 'wm.countries', { n: fmt(d.countries.length) }), t('wm.known', { p: Math.round(d.knownShare * 100) })].join(' · ');
+  function renderWorldMap() {
+    const el = $('#wm-card');
+    if (!el) return;
+    const d = wm.data;
+    if (!d || !wm.geo || !d.totalPlays) { el.hidden = true; return; }
+    const top = d.countries[0];
+    el.innerHTML = `<button type="button" class="wm-mini" data-wm-open aria-label="${esc(t('wm.open'))}">
+        <span class="wm-mini-head"><span><b>🗺️ ${esc(t('wm.title'))}</b><small>${esc(d.countries.length ? wmSub(d) : t('wm.emptyShort'))}</small></span><span class="wm-mini-go" aria-hidden="true">›</span></span>
+        <span class="wm-map wm-map-mini">${worldSvg(false)}</span>
+        ${top ? `<span class="wm-mini-top">${flag(top.code)} ${esc(t('wm.topLine', { c: countryName(top.code), p: Math.max(1, Math.round(top.share * 100)) }))}</span>` : ''}
+      </button>`;
+    el.hidden = false;
+  }
+  function renderWorldFull() {
+    const el = $('#wm-body');
+    const d = wm.data;
+    if (!el) return;
+    if (!d || !wm.geo) { el.innerHTML = `<header class="wm-full-head"><div><h2 id="wm-title">🗺️ ${esc(t('wm.title'))}</h2></div><button type="button" class="tour-close wm-close" data-wm-close aria-label="${esc(t('stage.close'))}">✕</button></header><p class="muted small">${esc(t('wm.loading'))}</p>`; return; }
+    const by = new Map(d.countries.map((c) => [c.code, c]));
+    const max = d.countries[0]?.plays || 1;
     const newCount = d.countries.filter((c) => c.isNew).length;
-    const sub = [t(d.countries.length === 1 ? 'wm.countriesOne' : 'wm.countries', { n: fmt(d.countries.length) }), t('wm.known', { p: Math.round(d.knownShare * 100) })];
     const regs = ['world', 'europe', 'americas', 'africa', 'asia', 'oceania'];
     const sel = wm.sel && by.get(wm.sel);
-    const list = wm.all ? d.countries : d.countries.slice(0, 5);
-    el.innerHTML = `<header class="card-head"><div><h2>🗺️ ${esc(t('wm.title'))}</h2><p class="muted small">${esc(sub.join(' · '))}</p></div></header>
+    const list = wm.all ? d.countries : d.countries.slice(0, 10);
+    el.innerHTML = `<header class="wm-full-head"><div><h2 id="wm-title">🗺️ ${esc(t('wm.title'))}</h2><p class="muted small">${esc(wmSub(d))}</p></div>
+        <button type="button" class="tour-close wm-close" data-wm-close aria-label="${esc(t('stage.close'))}">✕</button></header>
       ${d.countries.length ? '' : `<p class="muted small">${esc(t('wm.empty'))}</p>`}
       <div class="wm-regions" role="group" aria-label="${esc(t('wm.region'))}">${regs.map((r) => `<button type="button" class="chip-btn" data-wm-region="${r}" aria-pressed="${wm.region === r}">${esc(t(`wm.r.${r}`))}</button>`).join('')}</div>
-      <div class="wm-map"><svg viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(t('wm.title'))}">${shapes}${dots}</svg></div>
+      <div class="wm-map">${worldSvg(true)}</div>
       <div class="wm-legend" aria-hidden="true"><span>${esc(t('wm.less'))}</span>${[1, 2, 3, 4, 5].map((i) => `<i class="wm-l${i}"></i>`).join('')}<span>${esc(t('wm.more'))}</span></div>
       ${sel ? `<div class="wm-detail" role="status">
           <p class="wm-dh"><span class="wm-flag">${flag(sel.code)}</span><b>${esc(countryName(sel.code))}</b>${sel.isNew ? `<span class="wm-badge">${esc(t('wm.new'))}</span>` : ''}</p>
           <p class="muted small">${esc([t('wm.plays', { n: fmt(sel.plays) }), t('wm.minutes', { n: fmt(sel.minutes) }), t(sel.artistCount === 1 ? 'wm.artistsOne' : 'wm.artists', { n: fmt(sel.artistCount) }), t('wm.share', { p: Math.max(1, Math.round(sel.share * 100)) })].join(' · '))}</p>
           <ol class="wm-artists">${sel.artists.map((a) => `<li><span>${esc(a.name)}</span><small>${esc(fmt(a.plays))}×</small></li>`).join('')}</ol>
         </div>`
-        : wm.sel ? `<div class="wm-detail"><p class="wm-dh"><span class="wm-flag">${flag(wm.sel)}</span><b>${esc(countryName(wm.sel))}</b></p><p class="muted small">${esc(t('wm.none'))}</p></div>`
+        : wm.sel ? `<div class="wm-detail" role="status"><p class="wm-dh"><span class="wm-flag">${flag(wm.sel)}</span><b>${esc(countryName(wm.sel))}</b></p><p class="muted small">${esc(t('wm.none'))}</p></div>`
         : d.countries.length ? `<p class="muted small wm-hint">${esc(t('wm.tap'))}</p>` : ''}
-      ${d.countries.length ? `<ol class="wm-list">${list.map((c, i) => `<li><button type="button" data-wm="${c.code}"${wm.sel === c.code ? ' aria-current="true"' : ''}><span class="wm-rank">${i + 1}</span><span class="wm-flag">${flag(c.code)}</span><span class="wm-name">${esc(countryName(c.code))}${c.isNew ? ` <span class="wm-badge">${esc(t('wm.new'))}</span>` : ''}</span><span class="wm-bar"><i style="width:${Math.max(3, Math.round((c.plays / max) * 100))}%"></i></span><small>${esc(fmt(c.plays))}</small></button></li>`).join('')}</ol>
-        ${d.countries.length > 5 ? `<button type="button" class="btn btn-ghost btn-xs wm-all" data-wm-all>${esc(t(wm.all ? 'wm.fewer' : 'wm.all', { n: d.countries.length }))}</button>` : ''}` : ''}
       ${newCount ? `<p class="small wm-newline">✨ ${esc(t(newCount === 1 ? 'wm.newOne' : 'wm.newCount', { n: newCount }))}</p>` : ''}
-      ${d.tips.length ? `<div class="wm-tips"><h3>${esc(t('wm.tipTitle'))}</h3>${d.tips.map((tp) => `<div class="wm-tip"><span class="wm-flag">${flag(tp.code)}</span><div><b>${esc(countryName(tp.code))}</b><p>${tp.artists.map((a) => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>`).join(' · ')}</p></div></div>`).join('')}</div>` : ''}
+      ${d.countries.length ? `<h3 class="wm-sec">${esc(t('wm.ranking'))}</h3><ol class="wm-list">${list.map((c, i) => `<li><button type="button" data-wm="${c.code}"${wm.sel === c.code ? ' aria-current="true"' : ''}><span class="wm-rank">${i + 1}</span><span class="wm-flag">${flag(c.code)}</span><span class="wm-name">${esc(countryName(c.code))}${c.isNew ? ` <span class="wm-badge">${esc(t('wm.new'))}</span>` : ''}</span><span class="wm-bar"><i style="width:${Math.max(3, Math.round((c.plays / max) * 100))}%"></i></span><small>${esc(fmt(c.plays))}</small></button></li>`).join('')}</ol>
+        ${d.countries.length > 10 ? `<button type="button" class="btn btn-ghost btn-xs wm-all" data-wm-all>${esc(t(wm.all ? 'wm.fewer' : 'wm.all', { n: d.countries.length }))}</button>` : ''}` : ''}
+      ${d.tips.length ? `<div class="wm-tips"><h3 class="wm-sec">${esc(t('wm.tipTitle'))}</h3>${d.tips.map((tp) => `<div class="wm-tip"><span class="wm-flag">${flag(tp.code)}</span><div><b>${esc(countryName(tp.code))}</b><p>${tp.artists.map((a) => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>`).join(' · ')}</p></div></div>`).join('')}</div>` : ''}
       ${d.pendingShare > 0.05 ? `<p class="muted small">⏳ ${esc(t('wm.pending'))}</p>` : ''}`;
-    el.hidden = false;
   }
-  $('#wm-card')?.addEventListener('click', (e) => {
+  function openWorldMap() {
+    const dlg = $('#wm-dialog');
+    if (!dlg) return;
+    wm.sel = null; wm.region = 'world'; wm.all = false;
+    if (!wm.data) loadWorldMap();
+    renderWorldFull();
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+    $('[data-wm-close]', dlg)?.focus({ preventScroll: true });
+  }
+  $('#wm-card')?.addEventListener('click', (e) => { if (e.target.closest('[data-wm-open]')) openWorldMap(); });
+  $('#wm-dialog')?.addEventListener('click', (e) => {
+    const dlg = $('#wm-dialog');
+    if (e.target === dlg || e.target.closest('[data-wm-close]')) { dlg.close(); return; }
     const r = e.target.closest('[data-wm-region]');
-    if (r) { wm.region = r.dataset.wmRegion; renderWorldMap(); return; }
-    if (e.target.closest('[data-wm-all]')) { wm.all = !wm.all; renderWorldMap(); return; }
+    if (r) { wm.region = r.dataset.wmRegion; renderWorldFull(); return; }
+    if (e.target.closest('[data-wm-all]')) { wm.all = !wm.all; renderWorldFull(); return; }
     const c = e.target.closest('[data-wm]');
-    if (c) { wm.sel = wm.sel === c.dataset.wm ? null : c.dataset.wm; renderWorldMap(); }
+    if (c) {
+      const fromList = Boolean(c.closest('.wm-list'));
+      wm.sel = wm.sel === c.dataset.wm ? null : c.dataset.wm; renderWorldFull();
+      // aus der Liste gewählt → Details (über der Liste) in den Blick holen
+      if (fromList && wm.sel) $('#wm-body .wm-detail')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   });
 
   // Hörprobe eines Songs (läuft über den Platten-Player → stoppt beim Verlassen automatisch)
