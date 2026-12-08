@@ -38,5 +38,20 @@
   ],
   "display_override": [
     "standalone"
+  ],
+  "shortcuts": [
+    {
+      "name": "Nachtmodus",
+      "short_name": "Nacht",
+      "description": "Uhr, aktueller Song und Sleep-Timer",
+      "url": "/?open=night",
+      "icons": [
+        {
+          "src": "/assets/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

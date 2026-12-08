@@ -7,6 +7,22 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-08m',
+    date: '2026-12-08',
+    items: [
+      {
+        icon: '🌙',
+        t: ['Nacht- & Uhrmodus', 'Night & clock mode', 'Mode nuit & horloge', 'Modo noche y reloj', 'Modalità notte e orologio', 'Natt- & klockläge', 'Nat- & urtilstand'],
+        d: ['Tippe oben auf den Mond: große Uhr, aktueller Song mit Steuerung, gedimmtes warmes Licht – ideal für den Nachttisch.', 'Tap the moon at the top: a big clock, the current song with controls and dimmed warm light – made for the bedside.', 'Touche la lune en haut : grande horloge, morceau en cours avec commandes et lumière chaude tamisée – idéal pour la table de chevet.', 'Toca la luna arriba: reloj grande, canción actual con controles y luz cálida atenuada, ideal para la mesilla.', 'Tocca la luna in alto: orologio grande, brano in corso con comandi e luce calda soffusa – perfetto sul comodino.', 'Tryck på månen högst upp: stor klocka, aktuell låt med kontroller och dämpat varmt ljus – perfekt för nattduksbordet.', 'Tryk på månen øverst: stort ur, aktuel sang med betjening og dæmpet varmt lys – perfekt til natbordet.'],
+      },
+      {
+        icon: '⏾',
+        t: ['Sleep-Timer', 'Sleep timer', 'Minuterie de sommeil', 'Temporizador de apagado', 'Timer di spegnimento', 'Insomningstimer', 'Sove-timer'],
+        d: ['Im Nachtmodus pausiert Spotify nach 15–90 Minuten oder am Ende des Titels.', 'In night mode, Spotify pauses after 15–90 minutes or at the end of the track.', 'En mode nuit, Spotify se met en pause après 15 à 90 minutes ou à la fin du titre.', 'En modo noche, Spotify se pausa tras 15–90 minutos o al final de la pista.', 'In modalità notte Spotify va in pausa dopo 15–90 minuti o a fine brano.', 'I nattläget pausas Spotify efter 15–90 minuter eller när spåret slutar.', 'I nattilstand sættes Spotify på pause efter 15–90 minutter eller når nummeret slutter.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08l',
     date: '2026-12-08',
     items: [

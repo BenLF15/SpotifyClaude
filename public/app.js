@@ -2757,6 +2757,16 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollNowPlaying(); });
   }
 
+  // Nacht- & Uhrmodus: eigene Vollbild-Ansicht (große Uhr, Song, Sleep-Timer)
+  function openNight() {
+    if (!window.SpotlfyNight) return;
+    window.SpotlfyNight.open({
+      initial: np.data, fetchedAt: np.fetchedAt,
+      onData: (d) => { np.data = d; np.fetchedAt = Date.now(); np.lastPoll = Date.now(); renderNowPlaying(); },
+      onClose: () => { renderNowPlaying(); $('#night-btn')?.focus({ preventScroll: true }); },
+    });
+  }
+
   // Tippen auf „Läuft gerade“ öffnet die Now Playing Stage im Vollbild
   function openStage() {
     if (!window.SpotlfyStage) return;
@@ -4483,6 +4493,7 @@
     document.querySelector('form[action="/logout"]')?.addEventListener('submit', () => navigator.serviceWorker?.controller?.postMessage({ type: 'clear-private' }));
   }
   function openDeepLink(open) {
+    if (open === 'night') { openNight(); return; }
     if (open === 'records') { openRecordsTab('shop'); return; }
     if (PANELS.includes(open)) { showPanel(open); window.scrollTo({ top: 0, behavior: 'auto' }); }
   }
@@ -6356,6 +6367,7 @@
     bindPlaylists();
     bindGlobalSearch();
     bindConcerts();
+    $('#night-btn')?.addEventListener('click', openNight);
     bindPush();
     loadPush();
     offline.render();

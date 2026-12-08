@@ -16,14 +16,15 @@
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32" />
   <title>Spotlfy</title>
-  <script src="/assets/theme.js?v=20261208l"></script>
-  <script src="/assets/i18n.js?v=20261208l"></script>
-  <link rel="stylesheet" href="/assets/styles.css?v=20261208l" />
-  <script src="/assets/festart.js?v=20261208l" defer></script>
-  <script src="/assets/changelog.js?v=20261208l" defer></script>
+  <script src="/assets/theme.js?v=20261208m"></script>
+  <script src="/assets/i18n.js?v=20261208m"></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=20261208m" />
+  <script src="/assets/festart.js?v=20261208m" defer></script>
+  <script src="/assets/changelog.js?v=20261208m" defer></script>
   <script src="/vendor/chart.umd.min.js" defer></script>
-  <script src="/assets/stage.js?v=20261208l" defer></script>
-  <script src="/app.js?v=20261208l" defer></script>
+  <script src="/assets/stage.js?v=20261208m" defer></script>
+  <script src="/assets/night.js?v=20261208m" defer></script>
+  <script src="/app.js?v=20261208m" defer></script>
 </head>
 <body>
   <div class="statusbar-bg" aria-hidden="true"></div>
@@ -39,6 +40,7 @@
       </div>
     </a>
     <div class="topbar-actions">
+      <button id="night-btn" class="gsearch-btn" type="button" data-i18n-attr="aria-label:night.open;title:night.open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
       <button id="gsearch-btn" class="gsearch-btn" type="button" data-gsearch-open data-i18n-attr="aria-label:gs.open;title:gs.open"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button id="profile-btn" class="profile-btn" type="button" data-i18n-attr="aria-label:aria.openProfile;title:aria.openProfile">
         <img id="avatar" alt="" hidden referrerpolicy="no-referrer" />
