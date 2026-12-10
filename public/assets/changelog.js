@@ -7,6 +7,27 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-10a',
+    date: '2026-12-10',
+    items: [
+      {
+        icon: '🎨',
+        t: ['Neue Stage-Designs', 'New Stage designs', 'Nouveaux designs du Stage', 'Nuevos diseños del Stage', 'Nuovi design dello Stage', 'Nya Stage-designer', 'Nye Stage-designs'],
+        d: ['Flüssige Farbe, Bühnenlicht, Klang-Landschaft, Cover-Partikel und Genre-Welten ersetzen die alten Szenen.', 'Liquid Colour, Stage Lights, Sound Terrain, Cover Particles and Genre Worlds replace the old scenes.', 'Couleur liquide, Lumières de scène, Paysage sonore, Particules de pochette et Mondes musicaux remplacent les anciennes scènes.', 'Color líquido, Luces de escenario, Paisaje sonoro, Partículas de portada y Mundos de género sustituyen a las escenas anteriores.', 'Colore liquido, Luci di scena, Paesaggio sonoro, Particelle di copertina e Mondi di genere sostituiscono le vecchie scene.', 'Flytande färg, Scenljus, Ljudlandskap, Omslagspartiklar och Genrevärldar ersätter de gamla scenerna.', 'Flydende farve, Scenelys, Lydlandskab, Coverpartikler og Genreverdener erstatter de gamle scener.'],
+      },
+      {
+        icon: '🎶',
+        t: ['Passt sich jedem Song an', 'Adapts to every song', 'S’adapte à chaque titre', 'Se adapta a cada canción', 'Si adatta a ogni brano', 'Anpassar sig efter varje låt', 'Tilpasser sig hver sang'],
+        d: ['Design, Farben, Tempo und Details kommen bei jedem Song neu aus Cover, Genre, Energie und Titel – Weihnachtslieder bekommen die Winterwelt.', 'Design, colours, tempo and details are derived anew for each song from its cover, genre, energy and title – Christmas songs get the winter world.', 'Design, couleurs, tempo et détails se recalculent à chaque titre selon la pochette, le genre, l’énergie et le titre – les chants de Noël ont droit au monde d’hiver.', 'Diseño, colores, tempo y detalles se generan en cada canción a partir de la portada, el género, la energía y el título; los villancicos reciben el mundo invernal.', 'Design, colori, tempo e dettagli si ricavano per ogni brano da copertina, genere, energia e titolo – le canzoni di Natale ricevono il mondo invernale.', 'Design, färger, tempo och detaljer tas fram på nytt för varje låt ur omslag, genre, energi och titel – julsånger får vintervärlden.', 'Design, farver, tempo og detaljer udledes på ny for hver sang ud fra cover, genre, energi og titel – julesange får vinterverdenen.'],
+      },
+      {
+        icon: '✨',
+        t: ['Touch-Effekte bleiben', 'Touch effects stay', 'Les effets tactiles restent', 'Los efectos táctiles siguen', 'Gli effetti al tocco restano', 'Touch-effekterna finns kvar', 'Touch-effekterne bliver'],
+        d: ['Tippen und Wischen auf der Stage funktionieren wie gewohnt.', 'Tapping and swiping on the Stage work as before.', 'Toucher et glisser sur le Stage fonctionnent comme avant.', 'Tocar y deslizar en el Stage funciona como siempre.', 'Toccare e scorrere sullo Stage funziona come prima.', 'Tryck och svep på Stage fungerar som vanligt.', 'Tryk og swipe på Stage virker som før.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-08t',
     date: '2026-12-08',
     items: [
