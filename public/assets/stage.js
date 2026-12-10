@@ -173,6 +173,20 @@
   function vgrad(y0, y1, stops) { const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
   const L = () => { ctx.globalCompositeOperation = 'lighter'; };
   const SRC = () => { ctx.globalCompositeOperation = 'source-over'; };
+  // Leuchtende Variante einer Cover-Farbe (für die kräftigen Canva-Looks): Farbton bleibt, Sättigung und Helligkeit werden gesetzt
+  const viv = (c, l = 58, s = 88) => { const [h, s0] = toHsl(c); return hsl(h, Math.max(s, Math.min(100, s0)), l); };
+  // Weiche Lichtpunkte als vorgerenderte Sprites – viel schneller als ein Farbverlauf je Teilchen
+  const SPR = new Map();
+  function sprite(col) {
+    const key = col.map((v) => (v >> 3) << 3).join(','); let s = SPR.get(key);
+    if (!s) {
+      s = document.createElement('canvas'); s.width = s.height = 64; const x = s.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, rgba(lerp(col, [255, 255, 255], 0.45), 1)); g.addColorStop(0.3, rgba(col, 0.7)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      if (SPR.size > 80) SPR.clear(); SPR.set(key, s);
+    }
+    return s;
+  }
+  function dot(x, y, r, col, o) { if (r <= 0 || o <= 0) return; const a = ctx.globalAlpha; ctx.globalAlpha = Math.min(1, o); ctx.drawImage(sprite(col), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = a; }
 
   // Cover-Daten des aktuellen Songs: weichgezeichnetes Bild (Hintergründe) und Pixelraster (Partikel)
   const G = { art: null, px: null, sharp: null };
@@ -237,141 +251,175 @@
 
   // Jede Fabrik bekommt den Zufall des Songs (rng), die Energie (e) und die Welt und liefert eine draw-Funktion
   const DF = {
-    // 1 · Flüssige Farbe: seidige Farbströme aus den Cover-Farben, Tempo und Wirbel nach Energie
+    // 1 · Flüssige Farbe (Canva-Look): echte Flüssigmarmorierung bzw. glänzende Seidenwellen, pixelgenau berechnet
+    //     aus verwirbelten Sinusfeldern – Farben aus dem Cover, kräftig gesättigt, Glanzkanten in Weiß
     liquid(rng, e) {
-      const mv = moves(rng); const dir = rng() < 0.5 ? 1 : -1; const v = (0.05 + e * 0.13) * (0.8 + rng() * 0.4);
-      const bl = Array.from({ length: 5 + ((rng() * 3) | 0) }, (_, i) => ({ fx: 0.5 + rng(), fy: 0.5 + rng(), ph: rng() * TAU, r: 0.32 + rng() * 0.3, k: 1 + (i % 3), o: 0.3 + e * 0.35 * rng() }));
-      const folds = Array.from({ length: 2 + ((rng() * 3) | 0) }, () => ({ y: 0.15 + rng() * 0.7, f: 0.6 + rng() * 1.4, ph: rng() * TAU, amp: 0.05 + rng() * 0.12 + e * 0.06, rot: (rng() - 0.5) * 1.2, k: 1 + ((rng() * 3) | 0) }));
+      const waves = rng() < (e > 0.55 ? 0.35 : 0.6); // ruhigere Songs bekommen öfter die dunklen Seidenwellen
+      const fc = document.createElement('canvas'); const fx = fc.getContext('2d'); let img = null;
+      const f1 = 1.2 + rng() * 1.6; const f2 = 1.4 + rng() * 1.8; const wa = 0.7 + rng() * 0.7; const ph = rng() * 100; const ang = rng() * TAU;
+      const bands = waves ? 2.2 + rng() * 1.6 : 0.9 + rng() * 0.8; const v = 0.12 + e * 0.22; const ca = Math.cos(ang); const sa = Math.sin(ang);
+      const lut = new Uint8ClampedArray(256 * 3);
       return (tt, b, c) => {
-        coverFlow(tt, b, c, mv, 0.12);
-        const [w, h] = lowres(); bgx.globalCompositeOperation = 'screen';
-        for (const q of bl) {
-          const a = tt * v * q.fx * dir + q.ph;
-          const x = (0.5 + Math.cos(a) * 0.34 + Math.sin(tt * v * 0.7 + q.ph * 2) * 0.12) * w; const y = (0.5 + Math.sin(a * q.fy) * 0.34) * h;
-          const r = q.r * Math.max(w, h) * (1 + b * 0.08 + kick * 0.1);
-          const g = bgx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(c[q.k], q.o)); g.addColorStop(1, rgba(c[q.k], 0)); bgx.fillStyle = g; bgx.fillRect(0, 0, w, h);
+        const dv = Math.max(3, Math.sqrt((W * H) / 22000)); const w = Math.max(24, Math.ceil(W / dv)); const h = Math.max(24, Math.ceil(H / dv)); // höchstens ~22 000 Rechenpunkte
+        if (fc.width !== w || fc.height !== h || !img) { fc.width = w; fc.height = h; img = fx.createImageData(w, h); }
+        // Farbverlauf (zyklisch) aus den Cover-Farben
+        const pal = waves ? [viv(c[0], 5, 70), viv(c[2], 20, 95), viv(c[2], 45, 95), viv(c[3], 68, 95)] : [viv(c[1], 42, 95), viv(c[1], 58, 95), viv(c[3], 66, 95), viv(c[2], 50, 95)];
+        for (let i = 0; i < 256; i++) {
+          let a; let bb; let k;
+          if (waves) { const p = (i / 255) * 3; const j = Math.min(2, Math.floor(p)); a = pal[j]; bb = pal[j + 1]; k = p - j; } else { const p = (i / 256) * pal.length; const j = Math.floor(p); a = pal[j]; bb = pal[(j + 1) % pal.length]; k = p - j; k = k * k * (3 - 2 * k); }
+          lut[i * 3] = a[0] + (bb[0] - a[0]) * k; lut[i * 3 + 1] = a[1] + (bb[1] - a[1]) * k; lut[i * 3 + 2] = a[2] + (bb[2] - a[2]) * k;
         }
-        bgx.globalCompositeOperation = 'source-over'; bgx.fillStyle = 'rgba(0,0,0,0.18)'; bgx.fillRect(0, 0, w, h);
-        blitLow();
-        // Seidenglanz: breite, weiche Lichtbänder, die sich mitbewegen
-        L(); ctx.lineCap = 'round';
-        for (const f of folds) {
-          ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(f.rot + Math.sin(tt * v * 0.5 + f.ph) * 0.15);
-          const D2 = Math.hypot(W, H); ctx.beginPath();
-          for (let s = 0; s <= 48; s++) { const u = s / 48 - 0.5; const y = (f.y - 0.5) * H + Math.sin(u * TAU * f.f + tt * v * 2 * dir + f.ph) * f.amp * H; if (s) ctx.lineTo(u * D2, y); else ctx.moveTo(u * D2, y); }
-          ctx.strokeStyle = rgba(c[f.k], 0.05 + b * 0.04); ctx.lineWidth = R * 0.16; ctx.stroke();
-          ctx.strokeStyle = rgba([255, 255, 255], 0.035 + b * 0.03); ctx.lineWidth = R * 0.025; ctx.stroke();
-          ctx.restore();
+        const d = img.data; const t = tt * v; const M = Math.max(w, h); const amp = wa * (1 + kick * 0.25); const gain = 1 + b * 0.12;
+        for (let y = 0; y < h; y++) {
+          const vy = (y - h / 2) / M * 2;
+          for (let x = 0; x < w; x++) {
+            const ux = (x - w / 2) / M * 2; const u = ux * ca - vy * sa; const vv = ux * sa + vy * ca;
+            const x1 = u + amp * 0.35 * Math.sin(vv * f1 + t * 0.9 + ph); const y1 = vv + amp * 0.35 * Math.sin(u * f2 - t * 0.7);
+            const x2 = x1 + 0.3 * Math.sin(y1 * f2 * 1.4 + t * 0.5 + ph); const y2 = y1 + 0.25 * Math.sin(x1 * f1 * 1.2 - t * 0.6);
+            const s = Math.sin(y2 * bands * 2 + x2 * 1.3 + t); let idx; let spec;
+            if (waves) {
+              const q = 0.5 + 0.5 * s; const q2 = q * q; const crest = q2 * q2 * q2; // helle Kämme, dunkle Täler
+              idx = Math.min(255, (q * 0.6 + crest * 0.4) * 255 * gain) | 0; spec = crest * crest * crest * 0.45;
+            } else {
+              const m = (s * 0.5 + 0.5) * 0.5 + x2 * 0.1 + t * 0.02; idx = (((m % 1) + 1) % 1 * 255) | 0;
+              const g = Math.max(0, Math.sin(y2 * bands * 2 + x2 * 1.3 + t + 0.35)); const g2 = g * g; spec = g2 * g2 * g2 * 0.55;
+            }
+            const o = (y * w + x) * 4; const sp2 = spec * 255;
+            d[o] = lut[idx * 3] * gain + sp2; d[o + 1] = lut[idx * 3 + 1] * gain + sp2; d[o + 2] = lut[idx * 3 + 2] * gain + sp2; d[o + 3] = 255;
+          }
         }
+        fx.putImageData(img, 0, 0);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(fc, 0, 0, W, H);
+        if (waves) { L(); dot(W * 0.5, H * 0.55, R * 0.9, viv(c[2], 50), 0.12 + b * 0.08); SRC(); }
       };
     },
 
-    // 2 · Bühnenlicht: Nebel und Lichtkegel; ruhige Songs bekommen einen warmen Spot, energiegeladene Laser und Blitze
+    // 2 · Bühnenlicht (Canva-Look): grelle Laserfächer durch farbigen Nebel bzw. ein warmer, goldener Spot mit Dunst
     lights(rng, e) {
-      const laser = e > 0.78; const mid = !laser && e > 0.52;
-      const n = laser ? 5 + ((rng() * 4) | 0) : mid ? 3 + ((rng() * 3) | 0) : 1 + ((rng() * 2) | 0);
-      const top = laser ? rng() < 0.5 : rng() < 0.8;
-      const half = laser ? 0.004 + rng() * 0.004 : mid ? 0.05 + rng() * 0.05 : 0.13 + rng() * 0.07;
-      const sweep = (laser ? 0.55 : mid ? 0.3 : 0.12) * (0.7 + rng() * 0.6); const amp = laser ? 0.5 + rng() * 0.4 : mid ? 0.25 + rng() * 0.25 : 0.08 + rng() * 0.12;
-      const cross = rng() < 0.5;
-      const beams = Array.from({ length: n }, (_, i) => ({ x: n === 1 ? 0.35 + rng() * 0.3 : 0.1 + (0.8 * i) / (n - 1), ph: rng() * TAU + (cross && i % 2 ? Math.PI : 0), k: 1 + (i % 3), w: half * (0.8 + rng() * 0.4) }));
-      const haze = Array.from({ length: 6 }, () => ({ x: rng(), y: 0.25 + rng() * 0.65, r: 0.3 + rng() * 0.4, ph: rng() * TAU, v: 0.02 + rng() * 0.04 }));
-      const dust = Array.from({ length: Math.round(110 * K()) }, () => ({ x: rng(), y: rng(), s: 0.5 + rng() * 1.6, ph: rng() * TAU, v: 0.1 + rng() * 0.3 }));
-      const strobe = laser && e > 0.85 ? 4 : laser ? 8 : 0; let flash = 0; let lastB = -1;
+      const laser = e > 0.55 || rng() < 0.2; const n = laser ? 6 + ((rng() * 5) | 0) : 1;
+      const origins = laser ? [[0.5 + (rng() - 0.5) * 0.3, 1.04], [rng() < 0.5 ? -0.04 : 1.04, 0.15 + rng() * 0.2]] : [[0.4 + rng() * 0.2, -0.05]];
+      const beams = Array.from({ length: n }, (_, i) => ({ o: i % origins.length, base: laser ? (i / (n - 1) - 0.5) * 1.6 : 0, ph: rng() * TAU, k: 1 + (i % 3), sw: 0.25 + rng() * 0.5 }));
+      const smoke = Array.from({ length: 9 }, () => ({ x: rng(), y: 0.2 + rng() * 0.8, r: 0.35 + rng() * 0.45, ph: rng() * TAU, v: 0.015 + rng() * 0.03, k: 1 + ((rng() * 3) | 0) }));
+      const dust = Array.from({ length: Math.round(140 * K()) }, () => ({ x: rng(), y: rng(), s: 0.6 + rng() * 1.8, ph: rng() * TAU, v: 0.1 + rng() * 0.3 }));
+      const strobe = laser ? (e > 0.82 ? 4 : 8) : 0; let flash = 0; let lastB = -1;
       return (tt, b, c) => {
-        ctx.fillStyle = vgrad(0, H, [[0, mix(c[0], 0.22)], [0.75, mix(c[0], 0.08)], [1, mix(c[0], 0.16)]]); ctx.fillRect(0, 0, W, H);
-        L();
-        for (const q of haze) glow((q.x + Math.sin(tt * q.v + q.ph) * 0.12) * W, (q.y + Math.cos(tt * q.v * 0.8 + q.ph) * 0.05) * H, q.r * R, c[1 + (((q.ph * 10) | 0) % 3)], 0.07 + b * 0.03);
-        const len = Math.hypot(W, H) * 1.15;
-        for (const q of beams) {
-          const ox = q.x * W; const oy = top ? -H * 0.03 : H * 1.03;
-          const ang = (top ? Math.PI / 2 : -Math.PI / 2) + Math.sin(tt * sweep + q.ph) * amp;
-          const col = c[q.k]; const pw = 0.55 + b * 0.6;
-          if (laser) {
-            const ex = ox + Math.cos(ang) * len; const ey = oy + Math.sin(ang) * len;
-            ctx.strokeStyle = rgba(col, 0.1 * pw); ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
-            ctx.strokeStyle = rgba(col, 0.75 * pw); ctx.lineWidth = 1.4 + b * 2; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
-          } else {
-            const g = ctx.createLinearGradient(ox, oy, ox + Math.cos(ang) * len * 0.8, oy + Math.sin(ang) * len * 0.8);
-            g.addColorStop(0, rgba(col, 0.42 * pw)); g.addColorStop(0.55, rgba(col, 0.12 * pw)); g.addColorStop(1, rgba(col, 0));
-            ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox, oy);
-            ctx.lineTo(ox + Math.cos(ang - q.w) * len, oy + Math.sin(ang - q.w) * len); ctx.lineTo(ox + Math.cos(ang + q.w) * len, oy + Math.sin(ang + q.w) * len); ctx.fill();
-            // Lichtfleck, wo der Kegel den Boden trifft
-            if (top) { const fx = ox + Math.cos(ang) * (H * 0.92 / Math.max(0.2, Math.sin(ang))); glow(fx, H * 0.93, R * (0.12 + q.w * 1.6), col, 0.25 * pw); }
+        const cols = [null, viv(c[1], 58, 95), viv(c[2], 58, 95), viv(c[3], 64, 95)];
+        const gold = laser ? null : lerp(viv(c[3], 62), [255, 190, 90], 0.55);
+        ctx.fillStyle = vgrad(0, H, [[0, mix(viv(c[1], 14), laser ? 0.45 : 0.6)], [0.6, laser ? '#050409' : mix(viv(c[0], 8), 0.7)], [1, '#020203']]); ctx.fillRect(0, 0, W, H);
+        // Nebel: weiche Farbwolken, vom Licht angestrahlt
+        const [w, h] = lowres(); bgx.globalCompositeOperation = 'source-over'; bgx.globalAlpha = 1; bgx.clearRect(0, 0, w, h); bgx.globalCompositeOperation = 'lighter';
+        for (const s of smoke) { const col = gold || cols[s.k]; const r = s.r * Math.max(w, h); bgx.globalAlpha = (gold ? 0.2 : 0.07) + b * 0.05; bgx.drawImage(sprite(col), (s.x + Math.sin(tt * s.v + s.ph) * 0.15) * w - r, (s.y + Math.cos(tt * s.v * 0.7 + s.ph) * 0.06) * h - r, r * 2, r * 2); }
+        bgx.globalAlpha = 1; L(); ctx.imageSmoothingEnabled = true; ctx.drawImage(bgc, 0, 0, W, H);
+        const len = Math.hypot(W, H) * 1.3; const pw = 0.75 + b * 0.5 + kick * 0.3;
+        if (laser) {
+          ctx.lineCap = 'round';
+          for (const q of beams) {
+            const [ox0, oy0] = origins[q.o]; const ox = ox0 * W; const oy = oy0 * H;
+            const toward = Math.atan2(H * 0.45 - oy, W * 0.5 - ox); const a = toward + q.base * 0.55 + Math.sin(tt * q.sw + q.ph) * 0.35;
+            const ex = ox + Math.cos(a) * len; const ey = oy + Math.sin(a) * len; const col = cols[q.k];
+            for (const [lw, o] of [[R * 0.12, 0.06], [R * 0.04, 0.2], [R * 0.012, 0.6], [2.5, 1]]) {
+              ctx.strokeStyle = o === 1 ? rgba(lerp(col, [255, 255, 255], 0.3), pw) : rgba(col, o * pw); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
+            }
           }
-          glow(ox, oy, R * 0.07, c[3], 0.8);
+          for (const [x, y] of origins) dot(x * W, y * H, R * 0.18, cols[3], 0.75);
+        } else {
+          const [ox0, oy0] = origins[0]; const ox = (ox0 + Math.sin(tt * 0.15) * 0.04) * W; const oy = oy0 * H; const a = Math.PI / 2 + Math.sin(tt * 0.2 + beams[0].ph) * 0.08; const wd = 0.26;
+          const g = ctx.createLinearGradient(ox, oy, ox, H); g.addColorStop(0, rgba(gold, 0.75 * pw)); g.addColorStop(0.7, rgba(gold, 0.22 * pw)); g.addColorStop(1, rgba(gold, 0.05));
+          ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox - R * 0.02, oy); ctx.lineTo(ox + R * 0.02, oy); ctx.lineTo(ox + Math.cos(a - wd) * len, oy + Math.sin(a - wd) * len); ctx.lineTo(ox + Math.cos(a + wd) * len, oy + Math.sin(a + wd) * len); ctx.closePath(); ctx.fill();
+          dot(ox, oy + H * 0.02, R * 0.35, gold, 0.9);
+          // Lichtpfütze am Boden
+          ctx.save(); ctx.translate(ox + Math.cos(a) * H * 0.05, H * 0.9); ctx.scale(1, 0.22); dot(0, 0, R * 0.75, gold, 0.55 + b * 0.2); ctx.restore();
         }
-        // Staub im Licht
         for (const d of dust) {
           d.y -= 0.0004 * d.v * sp; d.x += Math.sin(tt * 0.5 + d.ph) * 0.0002 * sp; if (d.y < -0.02) { d.y = 1.02; d.x = rnd(); }
-          ctx.fillStyle = rgba(c[3], (0.12 + 0.25 * Math.abs(Math.sin(tt * 0.8 + d.ph))) * (laser ? 0.6 : 1)); ctx.fillRect(d.x * W, d.y * H, d.s, d.s);
+          ctx.fillStyle = rgba(gold || cols[3], 0.2 + 0.4 * Math.abs(Math.sin(tt * 0.8 + d.ph))); ctx.fillRect(d.x * W, d.y * H, d.s, d.s);
         }
-        // Blitze nur bei sehr energiegeladenen Songs, sanft und selten (nicht bei „Bewegung reduzieren“)
         if (strobe && st.playing && !RMQ.matches && beatN !== lastB) { lastB = beatN; if (beatN % strobe === 0) flash = 1; }
-        if (flash > 0.02) { ctx.fillStyle = rgba(lerp(c[3], [255, 255, 255], 0.6), 0.09 * flash); ctx.fillRect(0, 0, W, H); flash *= 0.85 ** sp; }
-        SRC(); ctx.fillStyle = vgrad(H * 0.8, H, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.45)']]); ctx.fillRect(0, H * 0.8, W, H * 0.2);
+        if (flash > 0.02) { ctx.fillStyle = rgba(lerp(cols[3], [255, 255, 255], 0.6), 0.1 * flash); ctx.fillRect(0, 0, W, H); flash *= 0.85 ** sp; }
+        SRC();
       };
     },
 
-    // 3 · Klang-Landschaft: Gitterlandschaft im Flug; schnelle, harte Songs ergeben Zacken, ruhige sanfte Hügel
+    // 3 · Klang-Landschaft (Canva-Look): leuchtendes Neon-Drahtgitter über Zacken (energiegeladen) oder glatte Seidenwellen (ruhig)
     terrain(rng, e) {
-      const rows = 28; const amp = 0.07 + e * 0.17; const sharp = 0.6 + e * 1.4; const f = 0.6 + rng() * 0.9; const v = 0.25 + e * 1.1; const so = rng() * 100;
-      const sunX = 0.25 + rng() * 0.5; const sun = rng() < 0.65; const valley = 0.15 + rng() * 0.35; const stars = Array.from({ length: 90 }, () => [rng(), rng() * 0.42, rng()]);
-      const hgt = (x, z) => { const n = Math.sin(x * 1.3 * f + z * 0.71 + so) * 0.5 + Math.sin(x * 2.9 * f - z * 1.13 + so * 1.7) * 0.3 + Math.sin(x * 5.3 * f + z * 2.31 + so * 0.3) * 0.2; return Math.abs(n) ** sharp; };
+      const spiky = e > 0.5; const rows = 30; const amp = spiky ? 0.16 + e * 0.12 : 0.06 + e * 0.06; const sharp = spiky ? 1.8 + e : 0.8;
+      const f = 0.6 + rng() * 0.9; const v = 0.25 + e * 1.0; const so = rng() * 100; const valley = spiky ? 0.08 + rng() * 0.2 : 0;
+      const stars = Array.from({ length: 90 }, () => [rng(), rng() * 0.4, rng()]);
+      const hgt = (x, z) => { const n = Math.sin(x * 1.3 * f + z * 0.71 + so) * 0.5 + Math.sin(x * 2.9 * f - z * 1.13 + so * 1.7) * 0.3 + Math.sin(x * 5.3 * f + z * 2.31 + so * 0.3) * 0.2; return spiky ? Math.abs(n) ** sharp : 0.5 + n * 0.5; };
       return (tt, b, c) => {
-        const hz = H * 0.44;
-        ctx.fillStyle = vgrad(0, hz, [[0, mix(c[0], 0.18)], [1, mix(lerp(c[0], c[1], 0.45), 0.55)]]); ctx.fillRect(0, 0, W, hz + 2);
-        ctx.fillStyle = mix(c[0], 0.08); ctx.fillRect(0, hz, W, H - hz);
+        const near = viv(c[1], 58, 95); const far = viv(c[2], 60, 95); const hzC = viv(c[3], 70, 95);
+        const hz = H * 0.4;
+        ctx.fillStyle = vgrad(0, hz, [[0, '#020208'], [0.7, mix(viv(c[2], 22), 1)], [1, mix(viv(c[2], 40), 1)]]); ctx.fillRect(0, 0, W, hz + 2);
+        ctx.fillStyle = mix(viv(c[0], 6), 1); ctx.fillRect(0, hz, W, H - hz);
         for (const s of stars) { ctx.fillStyle = `rgba(255,255,255,${0.15 + 0.4 * Math.abs(Math.sin(tt * 0.6 + s[2] * 9)) * s[2]})`; ctx.fillRect(s[0] * W, s[1] * H, 1.3, 1.3); }
-        L(); if (sun) { glow(sunX * W, hz, R * 0.45, c[3], 0.35 + b * 0.15); glow(sunX * W, hz, R * 0.12, c[3], 0.8); }
-        glow(W / 2, hz, R * 0.9, c[1], 0.12);
-        SRC();
-        const travel = tt * v; const fr = travel % 1; const base = Math.floor(travel); const cols = W < 600 ? 34 : 56;
+        const travel = tt * v; const fr = travel % 1; const base = Math.floor(travel); const cols = W < 600 ? 30 : 40;
+        let prev = null;
         for (let r = rows; r >= 1; r--) {
           const d = r - fr + 0.35; const proj = 1 / d; const y0 = hz + (H * 1.15 - hz) * proj; const aS = proj * H * amp * 2.6 * (1 + b * 0.3 + kick * 0.3);
-          const zW = base + r; ctx.beginPath();
+          const zW = base + r; const pts = [];
           for (let i = 0; i <= cols; i++) {
-            const u = i / cols - 0.5; const x = W / 2 + u * W * 4.2 * proj * 1.6; const edge = Math.min(1, Math.abs(u) * 2 / (1 - valley) + 0.18);
-            const y = y0 - hgt(u * 8, zW * 0.42) * aS * edge;
-            if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            const u = i / cols - 0.5; const x = W / 2 + u * W * 6.5 * proj; const edge = valley ? Math.min(1, Math.abs(u) * 2 / (1 - valley) + 0.25) : 1;
+            pts.push([x, y0 - hgt(u * 8, zW * 0.42) * aS * edge]);
           }
-          ctx.lineTo(W * 3, H * 1.2); ctx.lineTo(-W * 2, H * 1.2); ctx.closePath();
-          ctx.fillStyle = mix(c[0], 0.07); ctx.fill();
-          const k = r / rows; ctx.strokeStyle = rgba(lerp(c[1], c[2], k), Math.min(1, (1 - k) * 1.1) * (0.55 + b * 0.45)); ctx.lineWidth = 0.6 + proj * 3; ctx.stroke();
+          const k = r / rows; const col = lerp(near, far, k); const fade = Math.min(1, (1 - k) * 1.25 + 0.15);
+          // Fläche verdeckt die Reihen dahinter; bei den Seidenwellen leicht eingefärbt
+          ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.lineTo(W * 4, H * 1.3); ctx.lineTo(-W * 3, H * 1.3); ctx.closePath();
+          ctx.fillStyle = spiky ? mix(viv(c[0], 5), 1) : rgba(lerp(viv(c[0], 8), col, 0.18 * fade), 1); ctx.fill();
+          L();
+          const line = () => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); if (prev && spiky) for (let i = 0; i <= cols; i += 1) { ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(prev[i][0], prev[i][1]); } };
+          line(); if (k < 0.6) { ctx.strokeStyle = rgba(col, 0.22 * fade * (0.7 + b * 0.5)); ctx.lineWidth = 2 + proj * 10; ctx.stroke(); }
+          ctx.strokeStyle = rgba(lerp(col, [255, 255, 255], 0.25), fade * (0.75 + b * 0.25)); ctx.lineWidth = 0.7 + proj * 2.2; ctx.stroke();
+          SRC(); prev = pts;
         }
-        ctx.fillStyle = vgrad(hz - H * 0.02, hz + H * 0.1, [[0, rgba(lerp(c[0], c[1], 0.4), 0)], [0.4, rgba(lerp(c[0], c[1], 0.4), 0.45)], [1, rgba(c[0], 0)]]); ctx.fillRect(0, hz - H * 0.02, W, H * 0.12);
+        // leuchtender Horizont
+        L(); ctx.fillStyle = vgrad(hz - H * 0.05, hz + H * 0.03, [[0, rgba(hzC, 0)], [0.75, rgba(hzC, 0.55 + b * 0.2)], [1, rgba(hzC, 0)]]); ctx.fillRect(0, hz - H * 0.05, W, H * 0.08);
+        ctx.fillStyle = rgba(lerp(hzC, [255, 255, 255], 0.5), 0.9); ctx.fillRect(0, hz - 1, W, 2); SRC();
       };
     },
 
-    // 4 · Cover-Partikel: das Cover zerfällt in leuchtende Teilchen und setzt sich wieder zusammen
+    // 4 · Cover-Partikel (Canva-Look): das Cover zerbirst in glühende Funken (energiegeladen) oder zerfällt zu Staub mit Bokeh (ruhig)
     particles(rng, e) {
-      const mv = moves(rng); const burst = e > 0.58; const wind = rng() * TAU; const cycB = burst ? 16 : 24; const swirl = (rng() - 0.5) * (burst ? 2 : 1);
+      const mv = moves(rng); const burst = e > 0.55; const wind = rng() * TAU; const cycB = burst ? 16 : 24; const swirl = (rng() - 0.5) * (burst ? 2 : 1);
+      const bokeh = Array.from({ length: burst ? 10 : 18 }, () => ({ x: rng(), y: rng(), r: 0.03 + rng() * 0.09, ph: rng() * TAU, v: 0.01 + rng() * 0.03, k: 1 + ((rng() * 3) | 0) }));
+      const sparks = Array.from({ length: burst ? Math.round(160 * K()) : 0 }, () => ({ a: rng() * TAU, d: rng(), v: 0.3 + rng(), s: 0.6 + rng() * 2 }));
       let ps = null; let src = null;
       const build = () => {
         src = G.px; const N = PXN; const grid = src || null; ps = [];
         for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
           const u = (i + 0.5) / N - 0.5; const v2 = (j + 0.5) / N - 0.5; const col = grid ? grid[j * N + i] : null;
           const a = burst ? Math.atan2(v2, u) + (rng() - 0.5) * 0.9 : wind + (rng() - 0.5) * 0.8;
-          ps.push({ u, v: v2, a, d: (burst ? 0.35 + rng() * 0.9 : 0.2 + rng() * 0.6) * (0.6 + Math.hypot(u, v2)), del: rng() * 0.12, w: (rng() - 0.5), css: col ? `rgb(${col[0]},${col[1]},${col[2]})` : null, k: 1 + ((rng() * 3) | 0), lum: col ? (col[0] + col[1] + col[2]) / 765 : 0.5 });
+          ps.push({ u, v: v2, a, d: (burst ? 0.45 + rng() * 1.1 : 0.2 + rng() * 0.7) * (0.6 + Math.hypot(u, v2)), del: rng() * 0.12, w: (rng() - 0.5), col, css: col ? `rgb(${col[0]},${col[1]},${col[2]})` : null, k: 1 + ((rng() * 3) | 0), lum: col ? (col[0] + col[1] + col[2]) / 765 : 0.5 });
         }
       };
       const ss = (x) => x * x * (3 - 2 * x);
       return (tt, b, c) => {
-        coverFlow(tt, b, c, mv, 0.45); blitLow();
+        const hot = burst ? lerp(viv(c[3], 62), [255, 170, 40], 0.5) : lerp(viv(c[2], 70, 30), [200, 205, 215], 0.4);
+        coverFlow(tt, b, c, mv, burst ? 0.72 : 0.62); blitLow();
+        L(); for (const q of bokeh) { const x = (q.x + Math.sin(tt * q.v + q.ph) * 0.05) * W; const y = ((q.y - tt * q.v * 0.2) % 1 + 1) % 1 * H; dot(x, y, q.r * R * 1.6, burst ? viv(c[q.k], 55) : hot, burst ? 0.22 : 0.3); } SRC();
         if (!ps || src !== G.px) build();
-        const cyc = (cycB * 60) / st.bpm; const p = (tt / cyc) % 1; const S = R * 0.86; const cx = W / 2; const cy = H / 2; const cell = S / PXN;
-        SRC();
+        const cyc = (cycB * 60) / st.bpm; const p = (tt / cyc) % 1; const S2 = R * 0.86; const cx = W / 2; const cy = H / 2; const cell = S2 / PXN;
+        const P0 = burst ? 0.12 : 0.3; const dAll = p < P0 ? 0 : p < P0 + 0.2 ? ss((p - P0) / 0.2) : p < 0.78 ? 1 : 1 - ss((p - 0.78) / 0.22);
+        if (burst && dAll > 0.05) { L(); dot(cx, cy, R * (0.4 + dAll * 0.5), hot, 0.45 * dAll * (1 + b * 0.3)); SRC(); }
         for (const q of ps) {
           const pp = Math.min(1, Math.max(0, (p - q.del) / (1 - q.del)));
-          const dd = pp < 0.3 ? 0 : pp < 0.5 ? ss((pp - 0.3) / 0.2) : pp < 0.78 ? 1 : 1 - ss((pp - 0.78) / 0.22);
+          const dd = pp < P0 ? 0 : pp < P0 + 0.2 ? ss((pp - P0) / 0.2) : pp < 0.78 ? 1 : 1 - ss((pp - 0.78) / 0.22);
           const off = q.d * R * dd * (1 + b * 0.12); const an = q.a + swirl * dd * (0.6 + Math.sin(tt * 0.3 + q.w * 6) * 0.3);
-          const x = cx + q.u * S * (1 + b * 0.02) + Math.cos(an) * off; const y = cy + q.v * S * (1 + b * 0.02) + Math.sin(an) * off + (burst ? 0 : -dd * R * 0.05);
-          const sz = cell * (dd > 0.05 ? 0.55 - dd * 0.2 : 0.86) * (1 + b * 0.25);
-          ctx.globalAlpha = 0.85 - dd * 0.3; ctx.fillStyle = q.css || rgba(c[q.k], 1); ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+          const x = cx + q.u * S2 + Math.cos(an) * off; const y = cy + q.v * S2 + Math.sin(an) * off + (burst ? 0 : -dd * R * 0.05);
+          if (dd < 0.05) { ctx.globalAlpha = 0.92; ctx.fillStyle = q.css || rgba(c[q.k], 1); const sz = cell * 0.9; ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz); continue; }
+          L();
+          if (burst) {
+            // glühender Funke mit Schweif
+            const col = q.col ? lerp(q.col, hot, 0.55) : hot; const tail = R * 0.05 * dd; ctx.globalAlpha = 0.9 - dd * 0.3;
+            ctx.strokeStyle = rgba(col, 1); ctx.lineWidth = Math.max(1, cell * 0.35); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(an) * tail, y - Math.sin(an) * tail); ctx.stroke();
+          } else {
+            const sz = cell * (0.5 - dd * 0.25); ctx.globalAlpha = 0.85 - dd * 0.45; ctx.fillStyle = q.css ? rgba(lerp(q.col, hot, 0.5), 1) : rgba(hot, 1); ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+          }
+          SRC();
         }
         ctx.globalAlpha = 1; L();
-        // helle Teilchen glühen beim Zerfallen
-        if (p > 0.32 && p < 0.9) for (let i = 0; i < ps.length; i += 9) { const q = ps[i]; if (q.lum < 0.55) continue; const off = q.d * R; const dd = p < 0.5 ? ss((p - 0.3) / 0.2) : p < 0.78 ? 1 : 1 - ss((p - 0.78) / 0.22); glow(cx + q.u * S + Math.cos(q.a + swirl * dd * 0.6) * off * dd, cy + q.v * S + Math.sin(q.a + swirl * dd * 0.6) * off * dd, cell * 2.5, c[3], 0.25 * dd); }
+        if (dAll > 0.05) for (let i = 0; i < ps.length; i += burst ? 7 : 13) { const q = ps[i]; if (q.lum < 0.35) continue; const off = q.d * R * dAll; const an = q.a + swirl * dAll * 0.6; dot(cx + q.u * S2 + Math.cos(an) * off, cy + q.v * S2 + Math.sin(an) * off, cell * (burst ? 3.2 : 2), hot, 0.5 * dAll); }
+        if (burst) for (const s of sparks) { const dd2 = ((s.d + tt * 0.12 * s.v) % 1); const x = cx + Math.cos(s.a) * dd2 * R * 0.9; const y = cy + Math.sin(s.a) * dd2 * R * 0.9; ctx.fillStyle = rgba(hot, (1 - dd2) * (0.4 + dAll * 0.6)); ctx.fillRect(x, y, s.s, s.s); }
+        SRC();
       };
     },
 
@@ -661,16 +709,16 @@
     synth(rng, e) {
       const peaks = Array.from({ length: 9 }, () => [rng(), 0.05 + rng() * 0.12]);
       return (tt, b, c) => {
-        const hz = H * 0.56; ctx.fillStyle = vgrad(0, hz, [[0, mix(c[0], 0.3)], [1, rgba(c[1], 0.65)]]); ctx.fillRect(0, 0, W, hz);
+        const hz = H * 0.56; const c1 = viv(c[1], 55, 95); const c2 = viv(c[2], 60, 95); const c3 = viv(c[3], 68, 95); ctx.fillStyle = vgrad(0, hz, [[0, mix(viv(c[2], 10), 1)], [0.6, mix(viv(c[1], 30), 1)], [1, rgba(c1, 1)]]); ctx.fillRect(0, 0, W, hz);
         ctx.fillStyle = mix(c[0], 0.1); ctx.fillRect(0, hz, W, H - hz);
-        const sr = R * 0.22 * (1 + b * 0.05); const sg = ctx.createLinearGradient(0, hz - sr * 1.4, 0, hz); sg.addColorStop(0, rgba(c[3], 1)); sg.addColorStop(1, rgba(c[1], 1));
-        L(); glow(W / 2, hz - sr * 0.35, sr * 2.2, c[1], 0.3); SRC();
+        const sr = R * 0.22 * (1 + b * 0.05); const sg = ctx.createLinearGradient(0, hz - sr * 1.4, 0, hz); sg.addColorStop(0, rgba(lerp(c3, [255, 240, 150], 0.4), 1)); sg.addColorStop(1, rgba(c1, 1));
+        L(); dot(W / 2, hz - sr * 0.35, sr * 2.6, c1, 0.55 + b * 0.15); SRC();
         ctx.save(); ctx.beginPath(); ctx.arc(W / 2, hz - sr * 0.35, sr, 0, TAU); ctx.clip(); ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H); ctx.fillStyle = mix(c[0], 0.3); for (let i = 0; i < 6; i++) ctx.fillRect(0, hz - sr * 0.3 + i * sr * 0.14, W, 2 + i * 1.6); ctx.restore();
         ctx.fillStyle = mix(c[0], 0.16); ctx.beginPath(); ctx.moveTo(0, hz);
         peaks.forEach(([x, h], i) => { ctx.lineTo(((i + 0.5) / peaks.length) * W + (x - 0.5) * W * 0.06, hz - h * H); ctx.lineTo(((i + 1) / peaks.length) * W, hz); }); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = rgba(c[2], 0.55 + b * 0.4); ctx.lineWidth = 1.5; const s = ((tt * st.bpm) / 120) % 1;
+        L(); ctx.strokeStyle = rgba(c2, 0.75 + b * 0.25); ctx.lineWidth = 2; const s = ((tt * st.bpm) / 120) % 1;
         for (let i = 0; i < 18; i++) { const z = (i + s) / 18; const y = hz + (H - hz) * z * z; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-        for (let i = -14; i <= 14; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + i * W * 0.012, hz); ctx.lineTo(W / 2 + i * W * 0.16, H); ctx.stroke(); }
+        for (let i = -14; i <= 14; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + i * W * 0.012, hz); ctx.lineTo(W / 2 + i * W * 0.16, H); ctx.stroke(); } SRC(); ctx.fillStyle = rgba(lerp(c2, [255, 255, 255], 0.5), 0.9); ctx.fillRect(0, hz - 1, W, 2);
       };
     },
     // Skyline bei Nacht (Hip-Hop, R&B, „Night“, „City“)
@@ -679,9 +727,10 @@
         const bs = []; let x = -0.02; while (x < 1.02) { const w = 0.03 + rng() * (0.07 - li * 0.012); bs.push({ x, w, h: (0.12 + rng() * (0.3 - li * 0.05)) * (li === 0 ? 1.2 : 1), ant: rng() < 0.15, win: rng() }); x += w + rng() * 0.008; }
         return { base, bs, li };
       });
+      const bok = Array.from({ length: 26 }, () => ({ x: rng(), y: 0.3 + rng() * 0.7, r: 0.03 + rng() * 0.08, k: 1 + ((rng() * 3) | 0), ph: rng() * TAU }));
       const stars = Array.from({ length: 70 }, () => [rng(), rng() * 0.5, rng()]); const moon = [0.15 + rng() * 0.7, 0.12 + rng() * 0.15];
       return (tt, b, c) => {
-        ctx.fillStyle = vgrad(0, H, [[0, mix(c[0], 0.2)], [0.65, mix(lerp(c[0], c[1], 0.5), 0.45)], [1, mix(c[0], 0.15)]]); ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = vgrad(0, H, [[0, mix(viv(c[2], 10), 1)], [0.65, mix(viv(c[1], 35), 1)], [1, mix(viv(c[0], 8), 1)]]); ctx.fillRect(0, 0, W, H);
         for (const s of stars) { ctx.fillStyle = `rgba(255,255,255,${0.2 + 0.5 * Math.abs(Math.sin(tt * 0.4 + s[2] * 7)) * s[2]})`; ctx.fillRect(s[0] * W, s[1] * H, 1.4, 1.4); }
         L(); glow(moon[0] * W, moon[1] * H, R * 0.18, c[3], 0.35); glow(W / 2, H * 0.75, R * 0.8, c[1], 0.18 + b * 0.12); SRC();
         ctx.fillStyle = rgba(lerp(c[3], [255, 255, 255], 0.5), 0.95); ctx.beginPath(); ctx.arc(moon[0] * W, moon[1] * H, R * 0.045, 0, TAU); ctx.fill();
@@ -700,6 +749,8 @@
             }
           }
         }
+        // Unschärfe-Lichter wie durch eine Scheibe fotografiert
+        L(); for (const q of bok) dot(q.x * W + Math.sin(tt * 0.2 + q.ph) * 8, q.y * H, q.r * R * (1 + b * 0.1), viv(c[q.k], 60), 0.22 + 0.1 * Math.sin(tt * 0.7 + q.ph)); SRC();
       };
     },
     // Lagerfeuer im Wald unter Sternen (Folk, Country, Akustik)
@@ -868,7 +919,7 @@
     if (!S.draw) buildDesign(S.id);
     ctx.save(); S.draw(tt, b, c); ctx.restore();
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    glow(W / 2, H / 2, R * 0.7, [0, 0, 0], 0.35); // ruhige Mitte für Titel und Interpret
+    glow(W / 2, H / 2, R * 0.6, [0, 0, 0], 0.22); // ruhige Mitte für Titel und Interpret
   }
 
   // ------------------------------------------------------------ Tipp-Effekte (eigene Ebene, auch über dem Musikvideo)

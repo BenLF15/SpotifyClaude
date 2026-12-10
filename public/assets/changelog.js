@@ -7,6 +7,17 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-10c',
+    date: '2026-12-10',
+    items: [
+      {
+        icon: '🌈',
+        t: ['Stage in kräftigen Farben', 'Stage in vivid colours', 'Stage aux couleurs vives', 'Stage con colores intensos', 'Stage dai colori vivaci', 'Stage i starka färger', 'Stage i stærke farver'],
+        d: ['Flüssigmarmor, Seidenwellen, Laser im Nebel, goldener Spot, Neon-Gitterberge und Funkenregen – leuchtend wie die Entwürfe, Farben aus dem Cover.', 'Liquid marble, silk waves, lasers in haze, a golden spot, neon wireframe peaks and spark showers – as bright as the concepts, coloured by the cover.', 'Marbre liquide, vagues de soie, lasers dans la brume, spot doré, montagnes néon et pluie d’étincelles – lumineux comme les maquettes, aux couleurs de la pochette.', 'Mármol líquido, ondas de seda, láseres en la niebla, foco dorado, montañas de neón y lluvia de chispas: tan brillantes como los bocetos, con los colores de la portada.', 'Marmo liquido, onde di seta, laser nella nebbia, spot dorato, montagne al neon e pioggia di scintille – luminosi come i bozzetti, con i colori della copertina.', 'Flytande marmor, sidenvågor, laser i dimma, gyllene spot, neonberg och gnistregn – lika starka som skisserna, färgade av omslaget.', 'Flydende marmor, silkebølger, lasere i tåge, gylden spot, neonbjerge og gnistregn – lige så stærke som skitserne, farvet af coveret.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-10b',
     date: '2026-12-10',
     items: [
