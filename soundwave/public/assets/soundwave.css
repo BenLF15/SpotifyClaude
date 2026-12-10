@@ -448,3 +448,96 @@ input:focus, select:focus, textarea:focus { border-color: var(--area) !important
 .kpi-hero .kpi-value, :root[data-theme='light'] .kpi-hero .kpi-value { white-space: nowrap; font-size: min(3.6rem, 17cqi); }
 .insight { border: 2px solid var(--line) !important; background: var(--surface) !important; }
 :root[data-theme='light'] .kpi:not(.kpi-hero), :root[data-theme='light'] .insight { box-shadow: 3px 3px 0 var(--hard); }
+
+/* ==================================================================================== Interaktion
+   Metapher: Kassettendeck. Jede Taste hat dieselben Zustände – und sie bedeuten überall dasselbe:
+   ┌──────────────┬───────────────────────────────────────────────────────────────┐
+   │ Ruhe         │ steht hoch, harter Schatten (= „ich bin drückbar“)            │
+   │ Hover        │ hebt sich 1 px, Schatten wächst (nur Zeigegeräte)              │
+   │ Fokus        │ 3-px-Ring in Rubrik-Farbe, 3 px Abstand (Tastatur)             │
+   │ Gedrückt     │ fährt ganz runter, Schatten weg (Rückmeldung < 100 ms)         │
+   │ Ausgewählt   │ bleibt unten eingerastet + Rubrik-Farbe (wie eine Deck-Taste)  │
+   │ Deaktiviert  │ flach, 45 % Deckkraft, kein Hub, kein Zeiger                   │
+   │ Lädt         │ eingerastet, Streifen laufen durch, nicht erneut auslösbar     │
+   └──────────────┴───────────────────────────────────────────────────────────────┘
+   Bewegungs-Tokens: Druck 90 ms, Zustand 160 ms, Rubrik-Farbe 320 ms. „Bewegung reduzieren“ schaltet alles ab. */
+:root { --t-press: 90ms; --t-state: 160ms; --t-area: 320ms; --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Rubrik-Farbe blendet beim Wechsel weich über statt zu springen */
+@property --area { syntax: '<color>'; inherits: true; initial-value: #fcd34d; }
+:root { transition: --area var(--t-area) var(--ease-out); }
+
+.btn, .subtab, .chip-btn, .segmented button, .gsearch-btn, .profile-btn, .login-lang button, .tabs button {
+  transition: transform var(--t-press) var(--ease-out), box-shadow var(--t-press) var(--ease-out),
+              background-color var(--t-state) ease, color var(--t-state) ease, filter var(--t-state) ease;
+}
+
+/* Hover: nur mit Maus/Trackpad, sonst „klebt“ der Zustand auf Touch-Geräten */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):not(.is-busy):hover, .chip-btn:not([aria-pressed='true']):hover, .subtab:not([aria-selected='true']):hover,
+  .segmented button:not([aria-selected='true']):hover, .gsearch-btn:hover, .profile-btn:hover {
+    transform: translateY(-1px); box-shadow: 0 calc(var(--press) + 1px) 0 var(--hard);
+  }
+  .tabs button:not([aria-selected='true']):hover { background: var(--surface-2); }
+}
+
+/* Gedrückt – überall gleich */
+.btn:not(:disabled):active, .chip-btn:active, .subtab:active, .segmented button:active, .gsearch-btn:active, .profile-btn:active, .tabs button:active {
+  transform: translateY(var(--press)) !important; box-shadow: 0 0 0 var(--hard) !important;
+}
+
+/* Ausgewählt = eingerastet (auch Bereichs-Tabs) */
+.tabs button[aria-selected='true'] { transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard) !important; }
+
+/* Fokus – überall sichtbar, auch an Chips und Tabs */
+.chip-btn:focus-visible, .tabs button:focus-visible, .rb:focus-visible, .cab-item:focus-visible, a:focus-visible {
+  outline: 3px solid var(--area); outline-offset: 3px; border-radius: var(--r-key);
+}
+
+/* Deaktiviert */
+.btn:disabled, .btn[aria-disabled='true'], .chip-btn:disabled, .subtab:disabled, .segmented button:disabled {
+  opacity: 0.45; box-shadow: none !important; transform: none !important; cursor: not-allowed; filter: saturate(0.4);
+}
+
+/* Lädt: Taste bleibt eingerastet, Streifen zeigen Arbeit, erneutes Auslösen ist gesperrt */
+.btn.is-busy {
+  pointer-events: none; transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard) !important;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 8px, rgba(0, 0, 0, 0.12) 8px 16px);
+  background-size: 23px 23px; animation: sw-busy 0.6s linear infinite;
+}
+@keyframes sw-busy { to { background-position: 23px 0; } }
+
+/* Skeletons im Punktraster-Ton, Schimmer in Rubrik-Farbe */
+.sk {
+  background: linear-gradient(90deg, var(--surface-2) 25%, color-mix(in srgb, var(--area) 22%, var(--surface-2)) 37%, var(--surface-2) 63%);
+  background-size: 400% 100%; border-radius: 8px;
+}
+
+/* Leerzustände: kleines Kassetten-Zeichen in Rubrik-Farbe statt nur grauem Text */
+.empty::before {
+  content: ''; display: block; width: 44px; height: 30px; margin: 0 auto 10px; border-radius: 6px;
+  background:
+    radial-gradient(circle at 30% 45%, var(--ink) 0 4px, transparent 4.5px),
+    radial-gradient(circle at 70% 45%, var(--ink) 0 4px, transparent 4.5px),
+    var(--area);
+  border: 2px solid var(--line-key); box-shadow: 0 3px 0 var(--hard);
+}
+.empty { color: var(--text-2); }
+
+/* Touch: Ziele mindestens 44 px hoch (Apple HIG), auch wenn sie kleiner aussehen */
+@media (pointer: coarse) {
+  .chip-btn, .subtab, .segmented button { min-height: 40px; }
+  .btn-xs { position: relative; }
+  .btn-xs::after, .chip-btn::after { content: ''; position: absolute; inset: -6px -2px; }
+  .chip-btn { position: relative; }
+}
+
+/* Toast: kommt wie eine Taste von unten hoch */
+.toast { animation: sw-toast 220ms var(--ease-out); }
+@keyframes sw-toast { from { opacity: 0; transform: translate(-50%, 14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { transition: none; }
+  .btn.is-busy { animation: none; }
+  .toast { animation: none; }
+}

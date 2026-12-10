@@ -13,11 +13,17 @@
 >    Build `npm install`, Start `npm start`, und `DATABASE_URL`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` setzen.
 >    (Oder Blueprint `soundwave/render.yaml`.) Der erste registrierte Nutzer wird Admin.
 >
-> **Design „Mischpult bei Nacht“** – Tinten-Violett (`#140f24`) als Raum, VU-Amber (`#ffb23f`) nur als Signal
-> (aktive Auswahl, Hauptaktion, wichtigste Zahl), Lavendel (`#a493ff`) als Datenfarbe in Diagrammen und Balken,
-> Bricolage Grotesque als einzige Schrift (schmal und schwer für Zahlen). Wiederkehrendes Motiv: eine kleine Welle
-> markiert Tab und Navigation. Die Design-Ebene liegt in `public/assets/soundwave.css`, die Farbwerte in
-> `public/assets/styles.css` (Tokens oben).
+> **Design „Mixtape“** – Drückbare Dinge sind Tasten mit hartem Schatten, Flächen liegen flach mit kräftiger
+> Kontur. Jede Rubrik hat ihre Farbe (Start gelb, Musik violett, Rückblick koralle, Sammlung mint, Freunde
+> himmelblau, Profil pink); Unbounded für Titel und Zahlen, Bricolage Grotesque für Text, Punktraster als Textur.
+> Seitenleiste am Desktop, Tasten-Leiste unten am Handy. Alles liegt in `public/assets/soundwave.css`.
+>
+> **Interaktion (Kassettendeck-Metapher)** – jede Taste hat dieselben Zustände: Ruhe (hoch, Schatten),
+> Hover (+1 px, nur Maus), Fokus (3-px-Ring in Rubrik-Farbe), Gedrückt (fährt runter, < 100 ms),
+> Ausgewählt (bleibt eingerastet), Deaktiviert (flach, 45 %), Lädt (eingerastet, Streifen, nicht erneut auslösbar).
+> Rubrik-Farben blenden beim Wechsel weich über, Touch-Ziele sind mindestens 44 px, Leerzustände zeigen ein
+> Kassetten-Zeichen, Android gibt beim Einrasten der Rubrik-Tasten einen kurzen Vibrations-Tick
+> (`public/assets/soundwave-ui.js`). „Bewegung reduzieren“ schaltet Animationen und Vibration ab.
 
 Ein selbst gehostetes Statistik-Dashboard für dein Spotify-Konto. Es speichert jeden Play dauerhaft in Postgres und zeigt dir Auswertungen, die Spotify selbst nicht bietet. Auf [Render](https://render.com) läuft alles in **einem einzigen Node-Web-Service** (Build `npm install`, Start `npm start`) mit einer Postgres-Datenbank.
 
