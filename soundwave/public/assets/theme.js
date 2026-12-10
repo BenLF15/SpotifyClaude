@@ -41,7 +41,7 @@
     if (mode === 'season') return seasonOf(effectiveDate());
     return media.matches ? 'light' : 'dark'; // system
   }
-  const THEME_COLOR = { dark: '#140f24', light: '#f5f2fb', spring: '#f7f1f4', summer: '#fff8e8', autumn: '#140d08', winter: '#0b1018' };
+  const THEME_COLOR = { dark: '#1b1433', light: '#efeafb', spring: '#f7f1f4', summer: '#fff8e8', autumn: '#140d08', winter: '#0b1018' };
 
   // Liquid-Glass-Hintergrund: vier Farbflecken, die mit dem Monat wechseln (immer passend zur Jahreszeit)
   const GLASS_BLOBS = [

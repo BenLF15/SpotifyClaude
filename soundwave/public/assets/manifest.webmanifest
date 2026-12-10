@@ -7,30 +7,30 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#140f24",
-  "theme_color": "#140f24",
+  "background_color": "#1b1433",
+  "theme_color": "#1b1433",
   "lang": "de",
   "icons": [
     {
-      "src": "/assets/icon-192.png?v=sw1",
+      "src": "/assets/icon-192.png?v=sw2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/icon-512.png?v=sw1",
+      "src": "/assets/icon-512.png?v=sw2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/icon-maskable-512.png?v=sw1",
+      "src": "/assets/icon-maskable-512.png?v=sw2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/assets/icon-monochrome-512.png?v=sw1",
+      "src": "/assets/icon-monochrome-512.png?v=sw2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "monochrome"
@@ -47,7 +47,7 @@
       "url": "/?open=night",
       "icons": [
         {
-          "src": "/assets/icon-192.png?v=sw1",
+          "src": "/assets/icon-192.png?v=sw2",
           "sizes": "192x192",
           "type": "image/png"
         }

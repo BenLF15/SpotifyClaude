@@ -9,20 +9,20 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SoundWaveNews = [
   {
-    id: '2026-12-10s',
+    id: '2026-12-10t',
     date: '2026-12-10',
     major: true,
     items: [
       {
-        icon: '🎚️',
+        icon: '📼',
         t: ['Willkommen bei SoundWave', 'Welcome to SoundWave', 'Bienvenue sur SoundWave', 'Bienvenido a SoundWave', 'Benvenuto su SoundWave', 'Välkommen till SoundWave', 'Velkommen til SoundWave'],
-        d: ['Neues Gesicht in allen Bereichen: Tinten-Violett, Amber als Signalfarbe und eine eigene Schrift.', 'A new look everywhere: ink violet, amber as the signal colour and a typeface of its own.', 'Un nouveau visage partout : violet encre, ambre comme couleur signal et une police propre.', 'Un aspecto nuevo en todas partes: violeta tinta, ámbar como color de señal y una tipografía propia.', 'Un nuovo volto ovunque: viola inchiostro, ambra come colore segnale e un carattere tutto suo.', 'Nytt utseende överallt: bläckviolett, bärnsten som signalfärg och ett eget typsnitt.', 'Nyt udseende overalt: blækviolet, rav som signalfarve og en egen skrifttype.'],
+        d: ['Alles neu im Mixtape-Look: kräftige Farben, Tasten zum Drücken und eine eigene Schrift.', 'Everything new in a mixtape look: bold colours, buttons you can press and a typeface of its own.', 'Tout est neuf, style mixtape : couleurs vives, touches à presser et une police propre.', 'Todo nuevo con estilo mixtape: colores intensos, teclas para pulsar y una tipografía propia.', 'Tutto nuovo in stile mixtape: colori decisi, tasti da premere e un carattere tutto suo.', 'Allt nytt i mixtape-stil: starka färger, knappar att trycka på och ett eget typsnitt.', 'Alt nyt i mixtape-stil: stærke farver, knapper man kan trykke på og en egen skrifttype.'],
         go: 'overview',
       },
       {
-        icon: '〰️',
-        t: ['Die Welle zeigt, wo du bist', 'The wave shows where you are', 'La vague indique où tu es', 'La onda muestra dónde estás', 'L’onda mostra dove sei', 'Vågen visar var du är', 'Bølgen viser, hvor du er'],
-        d: ['Der aktive Bereich ist mit einer kleinen Welle markiert, Diagramme sprechen in Lavendel.', 'The active section is marked with a small wave, charts speak in lavender.', 'La section active est marquée d’une petite vague, les graphiques parlent en lavande.', 'La sección activa se marca con una pequeña onda; los gráficos hablan en lavanda.', 'La sezione attiva è segnata da una piccola onda, i grafici parlano in lavanda.', 'Den aktiva delen markeras med en liten våg, diagrammen talar i lavendel.', 'Den aktive sektion er markeret med en lille bølge, diagrammerne taler i lavendel.'],
+        icon: '🎨',
+        t: ['Jede Rubrik hat ihre Farbe', 'Every section has its colour', 'Chaque rubrique a sa couleur', 'Cada sección tiene su color', 'Ogni sezione ha il suo colore', 'Varje del har sin färg', 'Hver sektion har sin farve'],
+        d: ['Start gelb, Musik violett, Rückblick koralle, Sammlung mint, Freunde himmelblau – so weißt du immer, wo du bist.', 'Home yellow, Music violet, Wrapped coral, Collection mint, Friends sky blue – so you always know where you are.', 'Accueil jaune, Musique violet, Rétrospective corail, Collection menthe, Amis bleu ciel – tu sais toujours où tu es.', 'Inicio amarillo, Música violeta, Resumen coral, Colección menta, Amigos azul cielo: siempre sabes dónde estás.', 'Home giallo, Musica viola, Riepilogo corallo, Collezione menta, Amici azzurro: sai sempre dove sei.', 'Start gul, Musik violett, Återblick korall, Samling mint, Vänner himmelsblå – så vet du alltid var du är.', 'Start gul, Musik violet, Tilbageblik koral, Samling mint, Venner himmelblå – så ved du altid, hvor du er.'],
       },
     ],
   },

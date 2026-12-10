@@ -6,12 +6,12 @@
     @keyframes w { 0%, 40%, 100% { transform: scaleY(1); } 15% { transform: scaleY(0.45); } 28% { transform: scaleY(1.18); } }
     @media (prefers-reduced-motion: reduce) { .b { animation: none; } }
   </style>
-  <rect width="64" height="64" rx="15" fill="#140f24"/>
-  <rect class="b b0" x="10.07" y="25.98" width="4.64" height="12.04" rx="2.32" fill="#8f7dff"/>
-  <rect class="b b1" x="16.61" y="21.68" width="4.64" height="20.64" rx="2.32" fill="#a493ff"/>
-  <rect class="b b2" x="23.14" y="17.38" width="4.64" height="29.24" rx="2.32" fill="#c7a6ff"/>
-  <rect class="b b3" x="29.68" y="13.08" width="4.64" height="37.84" rx="2.32" fill="#ffb23f"/>
-  <rect class="b b4" x="36.21" y="17.38" width="4.64" height="29.24" rx="2.32" fill="#c7a6ff"/>
-  <rect class="b b5" x="42.75" y="21.68" width="4.64" height="20.64" rx="2.32" fill="#a493ff"/>
-  <rect class="b b6" x="49.29" y="25.98" width="4.64" height="12.04" rx="2.32" fill="#8f7dff"/>
+  <rect width="64" height="64" rx="15" fill="#1b1433"/>
+  <rect class="b b0" x="9.98" y="25.12" width="4.82" height="13.76" rx="2.41" fill="#38bdf8" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b1" x="16.52" y="19.96" width="4.82" height="24.08" rx="2.41" fill="#34d399" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b2" x="23.06" y="15.66" width="4.82" height="32.68" rx="2.41" fill="#a78bfa" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b3" x="29.59" y="12.22" width="4.82" height="39.56" rx="2.41" fill="#fcd34d" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b4" x="36.13" y="15.66" width="4.82" height="32.68" rx="2.41" fill="#fb7185" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b5" x="42.66" y="19.96" width="4.82" height="24.08" rx="2.41" fill="#34d399" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b6" x="49.20" y="25.12" width="4.82" height="13.76" rx="2.41" fill="#38bdf8" stroke="#0b0716" stroke-width="0.95"/>
 </svg>

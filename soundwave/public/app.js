@@ -2269,6 +2269,8 @@
     const place = (animate) => {
       const g = groupOf(state.panel);
       const btn = $$('button[data-group]', tabs).find((b) => b.dataset.group === g) || null;
+      // SoundWave: jede Rubrik hat ihre eigene Farbe (html[data-area] → --area in soundwave.css)
+      document.documentElement.dataset.area = g || state.panel || 'start';
       $$('button', tabs).forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
       if (!btn || btn.hidden) { ink.style.width = '0'; return; }
       ink.style.transition = animate ? '' : 'none';
