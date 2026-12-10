@@ -4140,7 +4140,15 @@ html.stage-open, html.stage-open body { overflow: hidden; }
 .np-ctl button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .np-ctl button[data-np='toggle'] { color: var(--text); }
 .np-ctl svg { width: 18px; height: 18px; fill: currentColor; }
-@media (max-width: 420px) { .np-ctl [data-np='previous'] { display: none; } }
+@media (max-width: 420px) {
+  .np-ctl [data-np='previous'] { display: none; }
+  /* Premium: ⏮ auch auf schmalen Handys; Knöpfe dafür etwas kompakter */
+  .np-ctl.prem [data-np='previous'] { display: grid; }
+  .np-ctl.prem button { width: 32px; height: 36px; }
+}
+/* Skip ohne vorgeladenen Song: Karte reagiert sofort, bis Spotify den neuen Song meldet */
+#now-playing .np-text, #now-playing .np-cover { transition: opacity 0.2s ease; }
+#now-playing.np-skipping .np-text, #now-playing.np-skipping .np-cover { opacity: 0.4; }
 /* Stage: Tipp-Effekte über Animation/Video, unter den Knöpfen */
 .stage-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .stage { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

@@ -7,6 +7,24 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-10d',
+    date: '2026-12-10',
+    items: [
+      {
+        icon: '⏭️',
+        t: ['Schneller skippen', 'Faster skipping', 'Passer plus vite', 'Saltar más rápido', 'Salto più rapido', 'Snabbare skippning', 'Hurtigere skip'],
+        d: ['„Läuft gerade“ zeigt den neuen Song sofort bzw. nach wenigen Sekunden statt erst nach bis zu 20 s – auch beim mehrfachen Skippen.', '“Now playing” shows the new song instantly or within seconds instead of up to 20 s – even when skipping several times.', '« En cours » affiche le nouveau titre aussitôt ou en quelques secondes au lieu de 20 s – même en passant plusieurs titres.', '«Sonando ahora» muestra la nueva canción al instante o en pocos segundos en lugar de hasta 20 s, también al saltar varias veces.', '«In riproduzione» mostra il nuovo brano subito o in pochi secondi invece che fino a 20 s – anche saltando più volte.', '”Spelas nu” visar den nya låten direkt eller inom några sekunder i stället för upp till 20 s – även vid flera skipp.', '“Afspilles nu” viser den nye sang med det samme eller inden for få sekunder i stedet for op til 20 s – også ved flere skip.'],
+        go: 'overview',
+      },
+      {
+        icon: '⏮️',
+        t: ['Zurück auch auf dem Handy', 'Back button on phones too', 'Retour aussi sur mobile', 'Atrás también en el móvil', 'Indietro anche sul telefono', 'Bakåt även på mobilen', 'Tilbage også på mobilen'],
+        d: ['Mit Spotify Premium gibt es in „Läuft gerade“ jetzt auch auf schmalen Bildschirmen ⏮.', 'With Spotify Premium, “Now playing” now has ⏮ on narrow screens as well.', 'Avec Spotify Premium, « En cours » propose désormais ⏮ aussi sur les petits écrans.', 'Con Spotify Premium, «Sonando ahora» tiene ⏮ también en pantallas estrechas.', 'Con Spotify Premium, «In riproduzione» ha ⏮ anche sugli schermi stretti.', 'Med Spotify Premium finns ⏮ i ”Spelas nu” nu även på smala skärmar.', 'Med Spotify Premium har “Afspilles nu” nu også ⏮ på smalle skærme.'],
+        go: 'overview',
+      },
+    ],
+  },
+  {
     id: '2026-12-10c',
     date: '2026-12-10',
     items: [

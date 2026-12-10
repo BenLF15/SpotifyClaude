@@ -724,7 +724,7 @@ api.get('/friends/:id/compare', wrap(async (req, res) => res.json(await features
 api.get('/now-playing', wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   // fresh=1: die Now Playing Stage fragt alle paar Sekunden und braucht aktuelle Daten
-  res.json(await features.nowPlaying(req.sid, req.query.fresh === '1' ? 1500 : 10_000));
+  res.json(await features.nowPlaying(req.sid, req.query.fresh === '1' ? 600 : 10_000));
 }));
 api.get('/player/queue', wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');

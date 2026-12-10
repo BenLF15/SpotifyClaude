@@ -2613,17 +2613,19 @@
   // ================================================================ Aktuell läuft
   const np = { data: null, fetchedAt: 0, lastPoll: 0, timer: null, tick: null };
 
-  async function pollNowPlaying() {
+  async function pollNowPlaying(fresh = false) {
     if (!state.spotify || state.spotify.auth_expired || document.visibilityState !== 'visible') return;
     np.lastPoll = Date.now();
     try {
-      const d = await api('/api/now-playing');
+      // fresh: direkt nach einem Befehl – Server-Zwischenspeicher umgehen, sonst bleibt der alte Song bis zu 10 s stehen
+      const d = await api(`/api/now-playing${fresh || np.pending ? '?fresh=1' : ''}`);
       // Nach einem Skip meldet Spotify kurz noch den alten Song – den ignorieren
       if (np.pending) {
-        const stale = d?.playing && (np.pending.from ? d.track?.id === np.pending.from : d.is_playing !== np.pending.want);
+        const stale = d?.playing && (np.pending.from ? np.pending.from.includes(d.track?.id) : d.is_playing !== np.pending.want);
         if (Date.now() < np.pending.until && stale) return;
         np.pending = null;
       }
+      $('#now-playing')?.classList.remove('np-skipping');
       setNpData(d);
       np.fetchedAt = Date.now();
       if (d?.playing && !np.next && np.nextFor !== d.track.id) { np.nextFor = d.track.id; loadNpNext(d.track.id); }
@@ -2632,6 +2634,13 @@
       np.data = null;
     }
     renderNowPlaying();
+  }
+  // Beim Skippen alle Songs merken, von denen gerade weggesprungen wurde – auch bei schnellem Mehrfach-Skip
+  // meldet Spotify sie noch kurz, und die Karte soll dann nicht zurückspringen
+  // (target: der Song, zu dem gesprungen wird – der darf natürlich nicht als „veraltet“ gelten)
+  function skipPending(id, target = null) {
+    const keep = np.pending?.from && Date.now() < np.pending.until ? np.pending.from : [];
+    return { from: [...new Set([...keep, id])].filter((x) => x !== target).slice(-6), until: Date.now() + 6000 };
   }
   // Verlauf der gezeigten Songs – damit ⏮ sofort zum vorherigen springt
   function setNpData(d, mode = '') {
@@ -2645,12 +2654,14 @@
     np.data = d;
   }
   // Nächsten (und ggf. zuletzt gehörten) Song vorab holen, damit ⏭/⏮ sofort umschalten
-  async function loadNpNext(id) {
+  async function loadNpNext(id, tries = 0) {
     np.next = null;
     if (np.ctlOff) return;
     try {
       const r = await api(`/api/player/queue${np.hist?.length ? '' : '?prev=1'}`);
-      if (np.data?.track?.id !== id || (r.current && r.current !== id)) return;
+      if (np.data?.track?.id !== id) return;
+      // Direkt nach einem Skip kennt Spotifys Warteschlange den neuen Song oft noch nicht → kurz darauf erneut fragen
+      if (r.current && r.current !== id) { if (tries < 4) setTimeout(() => { if (np.data?.track?.id === id && !np.next) loadNpNext(id, tries + 1); }, 700 + tries * 500); return; }
       for (const x of [r.next, r.prev]) if (x?.track.image) { const im = new Image(); im.src = x.track.image; }
       if (r.prev && !np.hist?.length) np.prevGuess = r.prev;
       if (r.next) np.next = r.next;
@@ -2663,7 +2674,7 @@
     if (!d?.playing) { el.hidden = true; el.innerHTML = ''; delete el.dataset.track; return; }
     const tr = d.track;
     if (el.dataset.track !== tr.id) {
-      el.dataset.track = tr.id;
+      el.dataset.track = tr.id; el.classList.remove('np-skipping');
       el.innerHTML = `
         <button type="button" class="np-main" data-stage title="${esc(t('stage.tap'))}" aria-label="${esc(`${t('stage.open')}: ${tr.name}`)}">
           <span class="np-cover">${imgOrPlaceholder(tr.image, tr.name)}</span>
@@ -2673,7 +2684,7 @@
             <span class="np-sub">${esc(tr.artists)}<span class="np-count"></span></span>
           </span>
         </button>
-        <span class="np-ctl"${np.ctlOff ? ' hidden' : ''}>
+        <span class="np-ctl${state.spotify?.product === 'premium' ? ' prem' : ''}"${np.ctlOff ? ' hidden' : ''}>
           <button type="button" data-np="previous" aria-label="${esc(t('stage.ctlPrev'))}" title="${esc(t('stage.ctlPrev'))}">${NP_ICON.prev}</button>
           <button type="button" data-np="toggle"></button>
           <button type="button" data-np="next" aria-label="${esc(t('stage.ctlNext'))}" title="${esc(t('stage.ctlNext'))}">${NP_ICON.next}</button>
@@ -2717,23 +2728,27 @@
       np.fetchedAt = Date.now(); renderNowPlaying();
       np.pending = { want: action === 'play', until: Date.now() + 5000 };
     } else if (action === 'next' && np.next) {
-      np.pending = { from: d.track.id, until: Date.now() + 6000 };
+      np.pending = skipPending(d.track.id, np.next.track.id);
       setNpData({ playing: true, is_playing: true, progress_ms: 0, duration_ms: np.next.duration_ms, track: np.next.track, timesPlayed: np.next.timesPlayed });
       np.fetchedAt = Date.now(); np.next = null; renderNowPlaying();
     } else if (action === 'previous' && pos > 3500) {
       np.data = { ...d, progress_ms: 0 }; np.fetchedAt = Date.now(); renderNowPlaying(); // Spotify springt an den Songanfang
     } else if (action === 'previous' && (np.hist?.length || np.prevGuess)) {
       const pv = np.hist.pop() || np.prevGuess; np.prevGuess = null;
-      np.pending = { from: d.track.id, until: Date.now() + 6000 };
+      np.pending = skipPending(d.track.id, pv.track.id);
       setNpData({ playing: true, is_playing: true, progress_ms: 0, duration_ms: pv.duration_ms, track: pv.track, timesPlayed: pv.timesPlayed }, 'back');
       np.next = { duration_ms: d.duration_ms, timesPlayed: d.timesPlayed, track: d.track }; np.nextFor = pv.track.id; // danach wieder der verlassene Song
       np.fetchedAt = Date.now(); renderNowPlaying();
+    } else if (action === 'next' || action === 'previous') {
+      // Nichts vorgeladen: sofort sichtbar reagieren, bis Spotify den neuen Song meldet
+      np.pending = skipPending(d.track.id); $('#now-playing')?.classList.add('np-skipping');
     }
     try {
       await api(`/api/player/${action}`, { method: 'POST' });
-      [300, 900, 1800].forEach((ms) => setTimeout(pollNowPlaying, ms));
+      // Spotify braucht unterschiedlich lange, bis der neue Stand ankommt – engmaschig nachfragen, bis er da ist
+      [250, 500, 800, 1100, 1500, 2000, 2600, 3300, 4200, 6000].forEach((ms) => setTimeout(() => { if (ms <= 800 || np.pending || $('#now-playing')?.classList.contains('np-skipping')) pollNowPlaying(true); }, ms));
     } catch (err) {
-      np.pending = null; np.data = undo.data; np.fetchedAt = undo.fetchedAt; np.hist = undo.hist; np.prevGuess = undo.prevGuess; np.next = undo.next; renderNowPlaying();
+      $('#now-playing')?.classList.remove('np-skipping'); np.pending = null; np.data = undo.data; np.fetchedAt = undo.fetchedAt; np.hist = undo.hist; np.prevGuess = undo.prevGuess; np.next = undo.next; renderNowPlaying();
       setTimeout(pollNowPlaying, 300);
       toast(err.key && I.D[`err.${err.key}`] ? t(`err.${err.key}`) : t('err.playerFailed'), true);
       if (err.key === 'playerPremium') { np.ctlOff = true; const c = $('#now-playing .np-ctl'); if (c) c.hidden = true; }
@@ -4594,7 +4609,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261210c').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261210d').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
       if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
