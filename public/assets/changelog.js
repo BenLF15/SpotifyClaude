@@ -1,5 +1,7 @@
 /* Spotlfy – Neuigkeiten („Was ist neu?“).
-   Bei JEDER Änderung an der App hier oben einen neuen Eintrag ergänzen (neueste zuerst):
+   Nur WICHTIGE Neuerungen (neue Funktion, großer sichtbarer Umbau) bekommen hier oben einen Eintrag mit
+   major: true – nur die erscheinen im Pop-up. Kleine Anpassungen und Fixes brauchen keinen Eintrag
+   (ältere Einträge ohne major bleiben als Verlauf stehen, werden aber nicht mehr angezeigt). Aufbau:
    - id: eindeutig und aufsteigend (Datum + Buchstabe), date: 'YYYY-MM-DD'
    - items: höchstens 4–5 kurze Punkte, je Icon, Titel (t) und ein knapper Satz (d) in allen 7 Sprachen
      [de, en, fr, es, it, sv, da]; optional go: Bereich zum Ausprobieren
@@ -38,6 +40,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-10b',
     date: '2026-12-10',
+    major: true,
     items: [
       {
         icon: '💿',
@@ -54,6 +57,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-10a',
     date: '2026-12-10',
+    major: true,
     items: [
       {
         icon: '🎨',
@@ -122,6 +126,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-08q',
     date: '2026-12-08',
+    major: true,
     items: [
       {
         icon: '🎄',
@@ -158,6 +163,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-08n',
     date: '2026-12-08',
+    major: true,
     items: [
       {
         icon: '🗺️',
@@ -176,6 +182,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-08m',
     date: '2026-12-08',
+    major: true,
     items: [
       {
         icon: '🌙',
@@ -269,6 +276,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-08b',
     date: '2026-12-08',
+    major: true,
     items: [
       {
         icon: '⏭️',
@@ -308,6 +316,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07o',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🎬',
@@ -330,6 +339,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07m',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🎆', go: 'overview',
@@ -346,6 +356,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07k',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '💜', go: 'playlists',
@@ -357,6 +368,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07j',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🎵', go: 'playlists',
@@ -384,6 +396,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07h',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🔎',
@@ -405,6 +418,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07g',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🕰️', go: 'overview',
@@ -431,6 +445,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07f',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🗺️', go: 'wrapped',
@@ -474,6 +489,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07c',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '⏪', go: 'wrapped',
@@ -485,6 +501,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07b',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🔥', go: 'overview',
@@ -496,6 +513,7 @@ window.SpotlfyNews = [
   {
     id: '2026-12-07a',
     date: '2026-12-07',
+    major: true,
     items: [
       {
         icon: '🎞️', go: 'wrapped',

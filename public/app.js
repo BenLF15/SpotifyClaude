@@ -1885,25 +1885,28 @@
   // ================================================================ Neuigkeiten nach einem Update
   // Einträge stehen in /assets/changelog.js (neueste zuerst). Gezeigt wird einmal pro Konto und Browser,
   // was seit dem letzten Besuch neu ist. Brandneue Konten bekommen kein Pop-up (für sie ist alles neu).
-  const NEWS = Array.isArray(window.SpotlfyNews) ? window.SpotlfyNews : [];
+  const NEWS_ALL = Array.isArray(window.SpotlfyNews) ? window.SpotlfyNews : [];
+  const NEWS = NEWS_ALL.filter((n) => n.major); // nur wichtige Neuerungen kommen ins Pop-up
   const newsKey = () => `news-seen-${state.account?.id}`;
   const L = (arr) => (Array.isArray(arr) ? arr[Math.max(0, I.LANGS.indexOf(I.lang))] || arr[1] || arr[0] : String(arr || ''));
 
   function recentNews() {
-    const top = parseDay(NEWS[0].date || isoDay(new Date())).getTime();
+    if (!NEWS.length) return [];
+    const top = parseDay(NEWS_ALL[0].date || isoDay(new Date())).getTime();
     return NEWS.filter((n) => !n.date || top - parseDay(n.date).getTime() <= 14 * 864e5);
   }
 
   function unseenNews() {
-    if (!NEWS.length || !state.account) return [];
+    if (!NEWS_ALL.length || !state.account) return [];
     const seen = store.get(newsKey());
     if (!seen) {
       const fresh = state.account.created_at && Date.now() - new Date(state.account.created_at).getTime() < 2 * 864e5;
-      if (fresh) { store.set(newsKey(), NEWS[0].id); return []; }
+      if (fresh) { store.set(newsKey(), NEWS_ALL[0].id); return []; }
       return recentNews(); // Bestandsnutzer ohne Merker: Neuerungen der letzten zwei Wochen
     }
-    const i = NEWS.findIndex((n) => n.id === seen);
-    return i < 0 ? recentNews() : NEWS.slice(0, i);
+    // Merker zeigt auf den zuletzt gesehenen Eintrag (auch unwichtige) – davor liegende wichtige zeigen
+    const i = NEWS_ALL.findIndex((n) => n.id === seen);
+    return i < 0 ? recentNews() : NEWS_ALL.slice(0, i).filter((n) => n.major);
   }
 
   function maybeShowNews(delay = 1200) {
@@ -1935,14 +1938,14 @@
   }
 
   function closeNews() {
-    if (NEWS[0]) store.set(newsKey(), NEWS[0].id);
+    if (NEWS_ALL[0]) store.set(newsKey(), NEWS_ALL[0].id);
     const dlg = $('#news-dialog');
     if (dlg.open) dlg.close();
   }
 
   function bindNews() {
     const dlg = $('#news-dialog');
-    dlg.addEventListener('close', () => { if (NEWS[0]) store.set(newsKey(), NEWS[0].id); });
+    dlg.addEventListener('close', () => { if (NEWS_ALL[0]) store.set(newsKey(), NEWS_ALL[0].id); });
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg || e.target.closest('[data-news-ok]')) { closeNews(); return; }
       const go = e.target.closest('[data-news-go]');
@@ -4609,7 +4612,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261210d').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261210e').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
       if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
