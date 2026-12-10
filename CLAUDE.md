@@ -9,3 +9,14 @@
 - Nach jedem Push auf den Arbeits-Branch diesen automatisch auch nach `main` übernehmen
   (Fast-Forward: `git push origin HEAD:main`), damit Render deployt – vom Nutzer ausdrücklich so gewünscht.
   Lässt sich `main` nicht vorspulen (eigene Commits auf `main`), erst `origin/main` in den Branch mergen.
+
+## App-Icons & Startbildschirm (gilt für alle Builds/Projekte)
+- Startbildschirm (Splash) immer **randlos im Vollbild**: Der Hintergrund des Icons, das der Splash nutzt
+  (PWA: `maskable`-Icon; native Android: Splash-/Adaptive-Icon-Hintergrund; iOS: Launch-Screen), muss **exakt**
+  dieselbe einfarbige Farbe haben wie die Splash-Hintergrundfarbe (`background_color` im Manifest bzw.
+  `windowSplashScreenBackground`). Kein Verlauf, keine Vignette, kein eigener Kasten im Icon – sonst erscheint das
+  Logo in einem sichtbaren Kasten statt auf einem durchgehenden Vollbild.
+- Logo im sicheren Bereich (~60 % der Fläche) zentrieren; Hintergrundfarbe = `theme_color`/App-Hintergrund,
+  damit der Übergang vom Splash in die App nahtlos ist.
+- Beim Ändern eines Icons die Icon-URL mit `?v=…` versionieren (erzwingt das WebAPK-Update) und den Nutzer
+  darauf hinweisen, dass Android das Icon erst nach einiger Zeit oder nach Neuinstallation übernimmt.
