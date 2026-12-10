@@ -1960,6 +1960,77 @@
     });
   }
 
+  // ================================================================ Auswahlfelder im App-Design
+  // Statt des System-Dialogs (Android zeigt sonst eine graue Liste mit Radiobuttons) öffnet jedes <select> ein
+  // eigenes Menü in den Farben der App. Das <select> bleibt erhalten: Wert setzen + „change“ auslösen, damit
+  // die vorhandene Logik unverändert weiterläuft; Pfeiltasten am fokussierten Feld funktionieren wie gewohnt.
+  let selMenu = null;
+  function closeSelectMenu(focus = true) {
+    if (!selMenu) return;
+    const { el, sel, onDoc, onKey } = selMenu; selMenu = null;
+    document.removeEventListener('pointerdown', onDoc, true); document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('resize', closeSelectMenuQuiet); window.removeEventListener('scroll', closeSelectMenuQuiet, true);
+    el.classList.add('out'); setTimeout(() => el.remove(), 140);
+    sel.setAttribute('aria-expanded', 'false');
+    if (focus) sel.focus({ preventScroll: true });
+  }
+  function closeSelectMenuQuiet(e) { if (e?.type === 'scroll' && selMenu?.el.contains(e.target)) return; closeSelectMenu(false); }
+  function openSelectMenu(sel) {
+    if (selMenu) { const same = selMenu.sel === sel; closeSelectMenu(false); if (same) return; }
+    const opts = [...sel.options].filter((o) => !o.hidden);
+    const el = document.createElement('div');
+    el.className = 'sel-menu'; el.setAttribute('role', 'listbox');
+    const lbl = sel.closest('label')?.querySelector('span')?.textContent || sel.getAttribute('aria-label') || '';
+    if (lbl) el.setAttribute('aria-label', lbl);
+    el.innerHTML = opts.map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${o.selected}"${o.disabled ? ' disabled' : ''}><span>${esc(o.textContent)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z"/></svg></button>`).join('');
+    document.body.append(el);
+    // unter (oder, wenn kein Platz, über) dem Feld, mindestens so breit wie das Feld
+    const r = sel.getBoundingClientRect(); const vw = innerWidth; const vh = innerHeight; const gap = 6;
+    el.style.minWidth = `${Math.max(r.width, 180)}px`;
+    const w = Math.min(el.offsetWidth, vw - 24); const h = el.offsetHeight;
+    const below = vh - r.bottom - gap - 12 >= Math.min(h, 260) || r.top < vh / 2;
+    el.style.left = `${Math.max(12, Math.min(r.left, vw - w - 12))}px`;
+    if (below) { el.style.top = `${r.bottom + gap}px`; el.style.maxHeight = `${vh - r.bottom - gap - 12}px`; el.style.transformOrigin = 'top'; }
+    else { el.style.bottom = `${vh - r.top + gap}px`; el.style.maxHeight = `${r.top - gap - 12}px`; el.style.transformOrigin = 'bottom'; }
+    const pick = (i) => {
+      const o = opts[i]; if (!o || o.disabled) return;
+      const changed = !o.selected; o.selected = true; closeSelectMenu();
+      if (changed) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    };
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) pick(Number(b.dataset.i)); });
+    const onDoc = (e) => { if (!el.contains(e.target) && e.target !== sel && !sel.closest('label')?.contains(e.target)) closeSelectMenu(false); };
+    const onKey = (e) => {
+      const btns = [...el.querySelectorAll('[data-i]:not([disabled])')]; const k = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeSelectMenu(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); btns[(k + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length]?.focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); btns[e.key === 'Home' ? 0 : btns.length - 1]?.focus(); }
+    };
+    document.addEventListener('pointerdown', onDoc, true); document.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', closeSelectMenuQuiet); window.addEventListener('scroll', closeSelectMenuQuiet, true);
+    selMenu = { el, sel, onDoc, onKey };
+    sel.setAttribute('aria-expanded', 'true');
+    (el.querySelector('[aria-selected="true"]') || el.querySelector('[data-i]'))?.focus({ preventScroll: true });
+    el.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+  function bindSelectMenus() {
+    const target = (e) => { const s = e.target.closest?.('select'); return s && !s.multiple && !s.disabled && !s.size ? s : null; };
+    // Maus/Finger: System-Liste unterdrücken und das eigene Menü öffnen
+    document.addEventListener('mousedown', (e) => { if (target(e)) e.preventDefault(); }, true);
+    let t0 = null;
+    document.addEventListener('touchstart', (e) => { t0 = target(e) ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { capture: true, passive: true });
+    document.addEventListener('touchend', (e) => {
+      const s = target(e); if (!s || !t0) return; const tc = e.changedTouches[0];
+      if (Math.hypot(tc.clientX - t0[0], tc.clientY - t0[1]) > 10) return; // war ein Wischen, kein Tippen
+      e.preventDefault(); openSelectMenu(s);
+    }, { capture: true, passive: false });
+    document.addEventListener('click', (e) => { const s = target(e); if (s) { e.preventDefault(); openSelectMenu(s); } }, true);
+    // Tastatur: Enter, Leertaste oder Alt+↓ öffnen das Menü; Pfeiltasten allein ändern den Wert wie gewohnt
+    document.addEventListener('keydown', (e) => {
+      const s = target(e); if (!s || selMenu) return;
+      if (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown') || e.key === 'F4') { e.preventDefault(); openSelectMenu(s); }
+    }, true);
+  }
+
   // ================================================================ Walkthrough der festlichen Effekte
   const TOUR_KEYS = ['carnival', 'easter', 'midsummer', 'christmas', 'newyear', 'birthday'];
   const tour = { step: 0 };
@@ -4612,7 +4683,7 @@
     if (wm.loading || !state.spotify) return;
     wm.loading = true;
     try {
-      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261210e').then((r) => r.json())]);
+      const [d, g] = await Promise.all([api('/api/worldmap'), wm.geo || fetch('/assets/world.json?v=20261210f').then((r) => r.json())]);
       wm.data = d; wm.geo = g; renderWorldMap();
       if ($('#wm-dialog')?.open) renderWorldFull();
     } catch { /* Karte ist nur ein Extra */ } finally { wm.loading = false; }
@@ -6708,6 +6779,7 @@
     });
     $('#festive-switch').addEventListener('click', toggleFestive);
     bindNews();
+    bindSelectMenus();
     bindAvatar();
     bindBottomNav();
     $('#admin-link')?.addEventListener('click', () => showPanel('admin'));

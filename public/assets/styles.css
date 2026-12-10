@@ -4401,3 +4401,23 @@ html.night-open, html.night-open body { overflow: hidden; }
   .adv-door.today:not(.open) { box-shadow: 0 0 0 2px rgba(242, 196, 109, 0.7); }
   .adv-snow { display: none; }
 }
+
+/* Auswahlfelder: eigenes Menü im App-Design statt der System-Liste */
+.pl-sort select, .ct-form select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23b4bcb6'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center; background-size: 20px; }
+.pl-sort select:focus-visible, .ct-form select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sel-menu { position: fixed; z-index: 1000; max-width: calc(100vw - 24px); overflow: auto; overscroll-behavior: contain; padding: 6px;
+  background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: 16px;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.25); animation: sel-in 0.16s ease; }
+.sel-menu.out { animation: sel-out 0.14s ease forwards; }
+@keyframes sel-in { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+@keyframes sel-out { to { opacity: 0; transform: scale(0.97); } }
+.sel-menu button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 12px;
+  border: 0; border-radius: 11px; background: none; color: var(--text); font: inherit; font-size: 0.95rem; text-align: left; cursor: pointer; }
+.sel-menu button:hover, .sel-menu button:focus-visible { background: rgba(var(--ink-rgb), 0.07); outline: none; }
+.sel-menu button[aria-selected='true'] { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+.sel-menu button svg { width: 18px; height: 18px; fill: currentColor; flex: none; visibility: hidden; }
+.sel-menu button[aria-selected='true'] svg { visibility: visible; }
+.sel-menu button[disabled] { opacity: 0.4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .sel-menu, .sel-menu.out { animation: none; } }
