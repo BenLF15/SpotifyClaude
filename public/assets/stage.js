@@ -158,10 +158,10 @@
   const hash = (s) => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 
   // ------------------------------------------------------------ Designs
-  // Fünf Designs, die sich jedem Song anpassen: welches läuft, entscheidet der Song (Genre, Stil, Energie, Titel);
+  // 13 Designs, die sich jedem Song anpassen: welches läuft, entscheidet der Song (Genre, Stil, Energie, Titel);
   // alle Eigenschaften darin (Formen, Anordnung, Tempo, Richtung …) werden aus dem Song heraus gewürfelt – derselbe
   // Song sieht also immer gleich aus, jeder andere anders. Farben kommen aus dem Albumcover, Puls aus dem Tempo.
-  const DESIGNS = ['liquid', 'lights', 'terrain', 'particles', 'worlds'];
+  const DESIGNS = ['liquid', 'lights', 'terrain', 'particles', 'worlds', 'vinyl', 'kaleido', 'ink', 'aurora', 'lava', 'vhs', 'eqring', 'underwater'];
   const designName = (id) => t(`stage.d.${id}`);
   // sp = Geschwindigkeitsfaktor dieses Frames (1 bei 60 fps, 0.5 bei 120 fps, gedrosselt bei reduzierter Bewegung)
   let sp = 1; let beatN = 0;
@@ -175,7 +175,7 @@
   const SRC = () => { ctx.globalCompositeOperation = 'source-over'; };
 
   // Cover-Daten des aktuellen Songs: weichgezeichnetes Bild (Hintergründe) und Pixelraster (Partikel)
-  const G = { art: null, px: null };
+  const G = { art: null, px: null, sharp: null };
   // Cover auf 32×32 verkleinern und zweimal weichzeichnen (ohne ctx.filter, das Safari nicht kann)
   function blurArt(src) {
     const N = 32; const c = document.createElement('canvas'); c.width = c.height = N;
@@ -375,6 +375,261 @@
       };
     },
 
+    // 6 · Plattenteller: große, schräg liegende Vinylplatte; Rillen glänzen in den Cover-Farben, das Etikett ist das Cover
+    vinyl(rng, e) {
+      const tilt = 0.42 + rng() * 0.4; const ox = 0.5 + (rng() - 0.5) * 0.3; const oy = 0.5 + (rng() - 0.5) * 0.12; const rot = (rng() - 0.5) * 0.5;
+      const shines = Array.from({ length: 2 + ((rng() * 2) | 0) }, (_, i) => ({ a: rng() * TAU, w: 0.25 + rng() * 0.35, k: 1 + (i % 3) }));
+      const grooves = Array.from({ length: 46 }, (_, i) => 0.36 + (i / 45) * 0.62 + (rng() - 0.5) * 0.006); const arm = rng() < 0.6;
+      return (tt, b, c) => {
+        ctx.fillStyle = vgrad(0, H, [[0, mix(c[0], 0.35)], [1, mix(c[0], 0.12)]]); ctx.fillRect(0, 0, W, H);
+        L(); glow(ox * W, oy * H, R * 1.1, c[1], 0.16 + b * 0.06); SRC();
+        const RR = R * 0.95; const spin = tt * TAU * (st.bpm / 120) * 0.09 * (st.playing ? 1 : 0.15);
+        ctx.save(); ctx.translate(ox * W, oy * H); ctx.rotate(rot); ctx.scale(1, tilt);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(R * 0.04, R * 0.1, RR * 1.02, 0, TAU); ctx.fill(); // Schatten
+        const dg = ctx.createRadialGradient(0, 0, RR * 0.3, 0, 0, RR); dg.addColorStop(0, '#111'); dg.addColorStop(1, '#050505'); ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(0, 0, RR, 0, TAU); ctx.fill();
+        ctx.lineWidth = Math.max(0.6, RR * 0.0025);
+        for (const g of grooves) { ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.beginPath(); ctx.arc(0, 0, g * RR, 0, TAU); ctx.stroke(); }
+        // Lichtreflexe stehen still, die Rillen drehen sich darunter – genau wie bei einer echten Platte
+        L();
+        for (const s of shines) {
+          for (let i = 0; i < grooves.length; i += 2) {
+            const g = grooves[i]; const wob = Math.sin(spin * 2 + i * 0.7) * 0.04; const o = (0.22 + b * 0.15) * (0.6 + 0.4 * Math.sin(i * 1.3 + spin));
+            ctx.strokeStyle = rgba(c[s.k], o); ctx.lineWidth = RR * 0.012; ctx.beginPath(); ctx.arc(0, 0, g * RR, s.a - s.w + wob, s.a + s.w + wob); ctx.stroke();
+            ctx.strokeStyle = rgba(c[s.k], o * 1.8); ctx.lineWidth = RR * 0.004; ctx.beginPath(); ctx.arc(0, 0, g * RR, s.a - s.w * 0.4 + wob, s.a + s.w * 0.4 + wob); ctx.stroke();
+          }
+        }
+        SRC();
+        // Etikett = Cover, dreht sich mit
+        ctx.save(); ctx.rotate(spin); ctx.beginPath(); ctx.arc(0, 0, RR * 0.33, 0, TAU); ctx.clip();
+        const art = G.sharp || G.art; if (art) ctx.drawImage(art, -RR * 0.33, -RR * 0.33, RR * 0.66, RR * 0.66);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-RR, -RR, RR * 2, RR * 2);
+        ctx.fillStyle = '#0a0a0a'; ctx.beginPath(); ctx.arc(0, 0, RR * 0.02, 0, TAU); ctx.fill();
+        ctx.restore(); ctx.restore();
+        if (arm) {
+          const ax = W * 0.94; const ay = H * 0.08; const ang = 2.1 + Math.sin(tt * 0.3) * 0.01;
+          ctx.strokeStyle = 'rgba(210,210,220,0.75)'; ctx.lineWidth = Math.max(3, R * 0.012); ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + Math.cos(ang) * R * 0.5, ay + Math.sin(ang) * R * 0.5); ctx.stroke();
+          ctx.fillStyle = 'rgba(30,30,34,1)'; ctx.beginPath(); ctx.arc(ax, ay, R * 0.045, 0, TAU); ctx.fill();
+          ctx.strokeStyle = rgba(c[3], 0.6); ctx.lineWidth = 2; ctx.stroke();
+        }
+      };
+    },
+
+    // 7 · Kaleidoskop: das Cover in 6–12 gespiegelte Segmente zerlegt, dreht und atmet im Takt
+    kaleido(rng, e) {
+      const n = [6, 8, 10, 12][(rng() * 4) | 0]; const dir = rng() < 0.5 ? 1 : -1; const v = 0.03 + e * 0.06; const zoom = 0.9 + rng() * 0.6; const ph = rng() * TAU;
+      const rings = 2 + ((rng() * 3) | 0);
+      return (tt, b, c) => {
+        ctx.fillStyle = mix(c[0], 0.5); ctx.fillRect(0, 0, W, H);
+        const art = G.sharp || G.art; const D = Math.hypot(W, H) * 0.55; const seg = TAU / n;
+        const sc = D * zoom * (1 + b * 0.05 + kick * 0.08); const mx = Math.sin(tt * v * 3 + ph) * sc * 0.25; const my = Math.cos(tt * v * 2.3 + ph) * sc * 0.25;
+        for (let k = 0; k < n; k++) {
+          ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(k * seg + tt * v * dir); if (k % 2) ctx.scale(1, -1);
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, D, -0.002, seg + 0.002); ctx.closePath(); ctx.clip();
+          if (art) { ctx.rotate(tt * v * 0.7); ctx.drawImage(art, mx - sc / 2, my - sc / 2, sc, sc); }
+          ctx.restore();
+        }
+        // feine Linien auf den Spiegelachsen und Ringe im Takt
+        L(); ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(tt * v * dir);
+        ctx.strokeStyle = rgba(c[3], 0.12 + b * 0.1); ctx.lineWidth = 1;
+        for (let k = 0; k < n; k++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(k * seg) * D, Math.sin(k * seg) * D); ctx.stroke(); }
+        for (let i = 1; i <= rings; i++) { const rr2 = R * (0.18 + i * 0.16) * (1 + b * 0.06); ctx.strokeStyle = rgba(c[1 + (i % 3)], 0.18 + b * 0.15); ctx.lineWidth = 1.5; ctx.beginPath(); for (let k = 0; k <= n * 2; k++) { const a = (k / (n * 2)) * TAU; const r2 = rr2 * (k % 2 ? 0.86 : 1); if (k) ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); else ctx.moveTo(r2, 0); } ctx.stroke(); }
+        ctx.restore(); SRC();
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H);
+      };
+    },
+
+    // 8 · Tinte im Wasser: Farbwolken blühen auf dem Beat auf, verwirbeln und verlaufen langsam
+    ink(rng, e) {
+      const every = e > 0.6 ? 2 : 4; let lastB = -1; const blooms = []; const drift = (rng() - 0.5) * 0.4; const r2 = mulberry((rng() * 1e9) | 0);
+      const spawn = (x, y) => {
+        const k = 1 + ((r2() * 3) | 0); const parts = Array.from({ length: 9 }, () => ({ a: r2() * TAU, d: 0.05 + r2() * 0.22, r: 0.07 + r2() * 0.12, sw: (r2() - 0.5) * 2 }));
+        blooms.push({ x, y, t: 0, k, parts, life: 7 + r2() * 4 }); if (blooms.length > 9) blooms.shift();
+      };
+      for (let i = 0; i < 4; i++) { spawn(0.2 + rng() * 0.6, 0.2 + rng() * 0.6); blooms[i].t = 2 + i * 1.5; }
+      return (tt, b, c) => {
+        const [w, h] = lowres(); const M = Math.max(w, h);
+        bgx.globalCompositeOperation = 'source-over'; bgx.globalAlpha = 1; bgx.fillStyle = mix(c[0], 0.6); bgx.fillRect(0, 0, w, h);
+        if (beatN !== lastB) { lastB = beatN; if (beatN % every === 0 && st.playing) spawn(0.15 + rnd() * 0.7, 0.15 + rnd() * 0.7); }
+        if (kick > 0.6 && blooms.length && blooms[blooms.length - 1].t > 0.5) spawn(0.2 + rnd() * 0.6, 0.2 + rnd() * 0.6);
+        bgx.globalCompositeOperation = 'screen';
+        for (const q of blooms) {
+          q.t += (1 / 60) * sp; const p = Math.min(1, q.t / q.life); const grow = 1 - (1 - Math.min(1, q.t / 3)) ** 3; const fade = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+          for (const pt of q.parts) {
+            const a = pt.a + pt.sw * q.t * 0.12; const d = pt.d * grow * M;
+            const x = q.x * w + Math.cos(a) * d + drift * q.t * w * 0.02; const y = q.y * h + Math.sin(a) * d - q.t * h * 0.006;
+            const rad = pt.r * M * (0.3 + grow * 0.9); const g = bgx.createRadialGradient(x, y, 0, x, y, rad);
+            g.addColorStop(0, rgba(c[q.k], 0.32 * fade)); g.addColorStop(0.6, rgba(c[q.k], 0.12 * fade)); g.addColorStop(1, rgba(c[q.k], 0)); bgx.fillStyle = g; bgx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+          }
+        }
+        for (let i = blooms.length - 1; i >= 0; i--) if (blooms[i].t > blooms[i].life) blooms.splice(i, 1);
+        blitLow();
+        // feine Schlieren: dünne, helle Fäden am Rand der jüngsten Wolken
+        L(); ctx.lineWidth = 1;
+        for (const q of blooms) {
+          if (q.t > 5) continue; const o = 0.18 * (1 - q.t / 5) * (0.7 + b * 0.5);
+          for (const pt of q.parts) { const a = pt.a + pt.sw * q.t * 0.12; const d = pt.d * Math.min(1, q.t / 3) * Math.max(W, H); ctx.strokeStyle = rgba(c[3], o); ctx.beginPath(); ctx.arc(q.x * W + Math.cos(a) * d * 0.9, q.y * H + Math.sin(a) * d * 0.9, pt.r * R * 0.6, a - 0.6, a + 0.6); ctx.stroke(); }
+        }
+        SRC();
+      };
+    },
+
+    // 9 · Polarlicht: wehende Lichtvorhänge über Bergen, gespiegelt in einem stillen See
+    aurora(rng, e) {
+      const bands = Array.from({ length: 3 }, (_, i) => ({ y: 0.2 + i * 0.07 + rng() * 0.05, f: 1.2 + rng() * 2, ph: rng() * TAU, amp: 0.04 + rng() * 0.05, h: 0.16 + rng() * 0.14, k: 1 + i, v: 0.15 + rng() * 0.25 }));
+      const stars = Array.from({ length: 120 }, () => [rng(), rng() * 0.5, rng()]); const peaks = Array.from({ length: 11 }, () => rng());
+      const strips = new Map();
+      const strip = (col) => { const key = col.map((v) => v | 0).join(','); let s = strips.get(key); if (!s) { s = document.createElement('canvas'); s.width = 1; s.height = 64; const x = s.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.75, rgba(col, 0.7)); g.addColorStop(0.92, rgba(lerp(col, [255, 255, 255], 0.4), 1)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(0, 0, 1, 64); if (strips.size > 40) strips.clear(); strips.set(key, s); } return s; };
+      return (tt, b, c) => {
+        const lake = H * 0.66; const [w, h] = lowres(); const lh = Math.ceil(h * 0.66);
+        bgx.globalCompositeOperation = 'source-over'; bgx.globalAlpha = 1;
+        const sky = bgx.createLinearGradient(0, 0, 0, lh); sky.addColorStop(0, mix(c[0], 0.25)); sky.addColorStop(1, mix(lerp(c[0], c[2], 0.25), 0.5)); bgx.fillStyle = sky; bgx.fillRect(0, 0, w, h);
+        bgx.globalCompositeOperation = 'lighter';
+        for (const q of bands) {
+          const s = strip(c[q.k]);
+          for (let x = 0; x < w; x++) {
+            const u = x / w; const yy = (q.y + Math.sin(u * q.f * TAU + tt * q.v + q.ph) * q.amp + Math.sin(u * 7 + tt * q.v * 2.3) * q.amp * 0.3) * lh / 0.66;
+            const hh = q.h * lh / 0.66 * (0.6 + 0.4 * Math.sin(u * 13 + tt * 0.7 + q.ph)) * (1 + b * 0.2);
+            bgx.globalAlpha = Math.max(0, 0.35 + 0.35 * Math.sin(u * 9 - tt * q.v * 1.7 + q.ph)) * (0.8 + b * 0.3); bgx.drawImage(s, x, yy - hh, 1.5, hh);
+          }
+        }
+        bgx.globalAlpha = 1; bgx.globalCompositeOperation = 'source-over';
+        ctx.imageSmoothingEnabled = true; ctx.drawImage(bgc, 0, 0, w, lh, 0, 0, W, lake);
+        for (const s2 of stars) { ctx.fillStyle = `rgba(255,255,255,${0.1 + 0.5 * Math.abs(Math.sin(tt * 0.4 + s2[2] * 13)) * s2[2]})`; ctx.fillRect(s2[0] * W, s2[1] * lake, 1.2, 1.2); }
+        // Spiegelung im See (leicht gewellt und dunkler)
+        ctx.save(); ctx.globalAlpha = 0.45; ctx.translate(0, lake * 2); ctx.scale(1, -1);
+        for (let y = 0; y < 8; y++) { const y0 = (lake / 8) * y; const off = Math.sin(tt * 1.2 + y) * 3; ctx.drawImage(bgc, 0, (lh / 8) * y, w, lh / 8 + 0.5, off, y0, W, lake / 8 + 0.5); }
+        ctx.restore(); ctx.globalAlpha = 1;
+        ctx.fillStyle = vgrad(lake, H, [[0, rgba(c[0], 0.35)], [1, rgba([0, 0, 0], 0.85)]]); ctx.fillRect(0, lake, W, H - lake);
+        // Berge am Ufer
+        ctx.fillStyle = mix(c[0], 0.15); ctx.beginPath(); ctx.moveTo(0, lake);
+        peaks.forEach((p, i) => { ctx.lineTo(((i + 0.5) / peaks.length) * W, lake - (0.04 + p * 0.12) * H); ctx.lineTo(((i + 1) / peaks.length) * W, lake - p * 0.02 * H); }); ctx.lineTo(W, lake); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = rgba(lerp(c[1], [255, 255, 255], 0.5), 0.15 + b * 0.1); ctx.fillRect(0, lake, W, 1);
+      };
+    },
+
+    // 10 · Lavalampe: große, weiche Blasen steigen und sinken langsam und verschmelzen miteinander
+    lava(rng, e) {
+      const blobs = Array.from({ length: 7 + ((rng() * 4) | 0) }, (_, i) => ({ x: 0.15 + rng() * 0.7, ph: rng() * TAU, v: 0.04 + rng() * 0.05 + e * 0.03, r: 0.1 + rng() * 0.12, k: 1 + (i % 3), wob: rng() * TAU }));
+      return (tt, b, c) => {
+        const [w, h] = lowres(); const M = Math.min(w, h);
+        bgx.globalCompositeOperation = 'source-over'; bgx.globalAlpha = 1;
+        const bgG = bgx.createLinearGradient(0, 0, 0, h); bgG.addColorStop(0, mix(c[0], 0.6)); bgG.addColorStop(1, mix(lerp(c[0], c[1], 0.35), 0.9)); bgx.fillStyle = bgG; bgx.fillRect(0, 0, w, h);
+        const pos = blobs.map((q) => { const y = 0.5 + Math.sin(tt * q.v + q.ph) * 0.48; return [(q.x + Math.sin(tt * q.v * 0.7 + q.wob) * 0.08) * w, y * h, q.r * M * 1.6 * (1 + b * 0.06 + kick * 0.08) * (1 + 0.15 * Math.sin(tt * 0.9 + q.wob))]; });
+        blobs.forEach((q, i) => {
+          const [x, y, r] = pos[i]; const g = bgx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, rgba(lerp(c[q.k], [255, 255, 255], 0.15), 1)); g.addColorStop(0.55, rgba(c[q.k], 0.95)); g.addColorStop(0.8, rgba(c[q.k], 0.35)); g.addColorStop(1, rgba(c[q.k], 0));
+          bgx.fillStyle = g; bgx.fillRect(x - r, y - r, r * 2, r * 2);
+        });
+        blitLow();
+        // Glanzpunkte und Wärmeschimmer
+        L(); const fx = W / w;
+        blobs.forEach((q, i) => { const [x, y, r] = pos[i]; glow(x * fx - r * fx * 0.25, y * fx - r * fx * 0.3, r * fx * 0.25, [255, 255, 255], 0.12); });
+        glow(W / 2, H * 1.05, R * 0.7, c[3], 0.25 + b * 0.1); SRC();
+      };
+    },
+
+    // 11 · VHS-Glitch: Röhrenfernseher-Look mit Zeilen, Farbversatz, Rauschen und Bildfehlern auf dem Beat
+    vhs(rng, e) {
+      const mv = moves(rng); const every = e > 0.7 ? 2 : 4; let lastB = -1; let glitch = 0; let slices = [];
+      const scan = document.createElement('canvas'); scan.width = 1; scan.height = 3; const sx = scan.getContext('2d'); sx.fillStyle = 'rgba(0,0,0,0.35)'; sx.fillRect(0, 0, 1, 1); let pat = null;
+      const shift = 0.004 + rng() * 0.006; let tintSrc = null; let tints = null;
+      return (tt, b, c) => {
+        coverFlow(tt, b, c, mv, 0.25); blitLow();
+        // Farbversatz: Cover-Bild leicht verschoben in Rot und Cyan darübergelegt
+        const art = G.sharp || G.art; const S2 = R * 0.95; const off = W * shift * (1 + glitch * 4);
+        if (art) {
+          if (tintSrc !== art) { tintSrc = art; tints = [[255, 40, 60], [0, 220, 255]].map((col) => { const t2 = document.createElement('canvas'); t2.width = art.width; t2.height = art.height; const x = t2.getContext('2d'); x.drawImage(art, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = rgba(col, 1); x.fillRect(0, 0, t2.width, t2.height); return t2; }); }
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22;
+          ctx.drawImage(tints[0], W / 2 - S2 / 2 - off, H / 2 - S2 / 2, S2, S2); ctx.drawImage(tints[1], W / 2 - S2 / 2 + off, H / 2 - S2 / 2, S2, S2);
+          ctx.globalAlpha = 1; SRC();
+        }
+        if (beatN !== lastB) {
+          lastB = beatN;
+          if (beatN % every === 0 && st.playing && !RMQ.matches) { glitch = 1; slices = Array.from({ length: 3 + ri(0, 5) }, () => ({ y: rnd(), h: 0.01 + rnd() * 0.06, dx: (rnd() - 0.5) * 0.12 })); }
+        }
+        if (glitch > 0.05) {
+          for (const s of slices) { const y = s.y * H; const hh = s.h * H; ctx.drawImage(cv, 0, y * DPR, cv.width, hh * DPR, s.dx * W * glitch, y, W, hh); }
+          glitch *= 0.82 ** sp;
+        }
+        // Spurfehler-Band läuft langsam durchs Bild
+        const ty = ((tt * 0.07) % 1.3 - 0.15) * H; ctx.fillStyle = vgrad(ty, ty + H * 0.05, [[0, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.07)'], [1, 'rgba(255,255,255,0)']]); ctx.fillRect(0, ty, W, H * 0.05);
+        // Rauschen
+        const nN = Math.round(160 * K() * (1 + glitch * 2)); ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        for (let i = 0; i < nN; i++) ctx.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1);
+        if (!pat) pat = ctx.createPattern(scan, 'repeat'); ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
+        // Röhren-Vignette
+        const vg = ctx.createRadialGradient(W / 2, H / 2, R * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+        // Bildschirmanzeige wie beim Videorekorder
+        ctx.font = `700 ${Math.round(Math.max(14, R * 0.035))}px ui-monospace, monospace`; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.textBaseline = 'alphabetic';
+        const pad = Math.max(16, R * 0.04); ctx.fillText(st.playing ? '▶ PLAY' : '❚❚ PAUSE', pad, H * 0.2); ctx.fillText(`SP ${fmtT(progressMs(performance.now()))}`, W - pad - ctx.measureText('SP 00:00').width, H * 0.2);
+      };
+    },
+
+    // 12 · Equalizer-Kreis: Frequenzbalken rund um die Mitte, die im Takt springen
+    eqring(rng, e) {
+      const N = 72 + ((rng() * 3) | 0) * 12; const vals = new Float32Array(N); const so = rng() * 50; const mirror = rng() < 0.6; const rot = (rng() - 0.5) * 0.1; const rounds = rng() < 0.5;
+      const sparks = [];
+      return (tt, b, c) => {
+        ctx.fillStyle = vgrad(0, H, [[0, mix(c[0], 0.3)], [1, mix(c[0], 0.12)]]); ctx.fillRect(0, 0, W, H);
+        L(); glow(W / 2, H / 2, R * 0.75, c[1], 0.18 + b * 0.12); SRC();
+        const cx = W / 2; const cy = H / 2; const r0 = R * 0.4 * (1 + b * 0.03); const maxL = R * 0.2 * (0.7 + e * 0.6);
+        const half = mirror ? N / 2 : N; const ang0 = tt * rot - Math.PI / 2;
+        for (let i = 0; i < half; i++) {
+          const f = i / half; const target = (0.25 + 0.75 * (1 - f) ** 1.3) * (0.35 + 0.65 * Math.abs(nz(i * 0.37 + so, tt * (1.5 + e * 2)))) * (0.45 + b * 0.9 + kick * 0.4) * (st.playing ? 1 : 0.25);
+          vals[i] += (target - vals[i]) * Math.min(1, 0.35 * sp);
+        }
+        ctx.lineCap = rounds ? 'round' : 'butt'; ctx.lineWidth = Math.max(2, (TAU * r0) / N * 0.55);
+        L();
+        for (let i = 0; i < N; i++) {
+          const j = mirror ? (i < half ? i : N - 1 - i) : i; const v = vals[j]; const a = ang0 + (i / N) * TAU;
+          const col = lerp(lerp(c[1], c[2], j / half), c[3], v * 0.5); const l = maxL * v;
+          ctx.strokeStyle = rgba(col, 0.9); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * (r0 + l), cy + Math.sin(a) * (r0 + l)); ctx.stroke();
+          ctx.strokeStyle = rgba(col, 0.18); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0 * 0.96, cy + Math.sin(a) * r0 * 0.96); ctx.lineTo(cx + Math.cos(a) * (r0 * 0.96 - l * 0.35), cy + Math.sin(a) * (r0 * 0.96 - l * 0.35)); ctx.stroke();
+          if (v > 0.95 && rnd() < 0.08 * sp && sparks.length < 120) sparks.push({ a, d: r0 + l, v: 2 + rnd() * 4, life: 1, col });
+        }
+        ctx.strokeStyle = rgba(c[3], 0.35 + b * 0.3); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r0 * 0.94, 0, TAU); ctx.stroke();
+        for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.d += s.v * sp; s.life -= 0.02 * sp; if (s.life <= 0) { sparks.splice(i, 1); continue; } ctx.fillStyle = rgba(s.col, s.life); ctx.fillRect(cx + Math.cos(s.a) * s.d, cy + Math.sin(s.a) * s.d, 2.5, 2.5); }
+        SRC();
+      };
+    },
+
+    // 13 · Unterwasser: Lichtstrahlen von oben, aufsteigende Blasen und leuchtende Quallen
+    underwater(rng, e) {
+      const rays = Array.from({ length: 6 }, () => ({ x: rng(), w: 0.03 + rng() * 0.06, ph: rng() * TAU, v: 0.2 + rng() * 0.3 }));
+      const bubbles = Array.from({ length: Math.round(50 * K()) }, () => ({ x: rng(), y: rng(), r: 1 + rng() * 5, v: 0.4 + rng(), ph: rng() * TAU }));
+      const snow = Array.from({ length: Math.round(90 * K()) }, () => [rng(), rng(), 0.5 + rng() * 1.3]);
+      const jelly = Array.from({ length: 2 + ((rng() * 3) | 0) }, (_, i) => ({ x: 0.15 + rng() * 0.7, y: rng(), s: 0.05 + rng() * 0.06, k: 1 + (i % 3), ph: rng() * TAU, v: 0.15 + rng() * 0.2 }));
+      return (tt, b, c) => {
+        ctx.fillStyle = vgrad(0, H, [[0, mix(lerp(c[0], c[2], 0.45), 0.8)], [0.5, mix(c[0], 0.45)], [1, mix(c[0], 0.12)]]); ctx.fillRect(0, 0, W, H);
+        L();
+        for (const r of rays) {
+          const x = (r.x + Math.sin(tt * r.v * 0.3 + r.ph) * 0.05) * W; const w2 = r.w * W * (1 + 0.3 * Math.sin(tt * r.v + r.ph)); const g = ctx.createLinearGradient(0, 0, 0, H * 0.85);
+          g.addColorStop(0, rgba(lerp(c[3], [255, 255, 255], 0.4), 0.2 + b * 0.06)); g.addColorStop(1, rgba(c[3], 0)); ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(x - w2 * 0.4, 0); ctx.lineTo(x + w2 * 0.4, 0); ctx.lineTo(x + w2 * 2 + W * 0.08, H * 0.85); ctx.lineTo(x - w2 * 0.5 + W * 0.08, H * 0.85); ctx.fill();
+        }
+        // Wasseroberfläche (Lichtnetz)
+        ctx.strokeStyle = rgba(lerp(c[3], [255, 255, 255], 0.5), 0.08); ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) { ctx.beginPath(); for (let x = 0; x <= W; x += 12) { const y = H * 0.02 + i * 9 + Math.sin(x * 0.03 + tt * 1.5 + i) * 4; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); }
+        for (const [x, y, s] of snow) { const yy = (y + tt * 0.004) % 1; ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x * W + Math.sin(tt + y * 20) * 3, yy * H, s, s); }
+        // Quallen: pulsierender Schirm und wehende Tentakel
+        for (const j of jelly) {
+          j.y -= 0.0006 * j.v * sp * (0.6 + 0.4 * Math.max(0, Math.sin(tt * 2 + j.ph))); if (j.y < -0.15) { j.y = 1.15; j.x = 0.15 + rnd() * 0.7; }
+          const x = (j.x + Math.sin(tt * 0.2 + j.ph) * 0.04) * W; const y = j.y * H; const s = j.s * R * Math.min(2.2, 900 / R); const pul = 1 + 0.12 * Math.sin(tt * 2 + j.ph) + b * 0.08;
+          glow(x, y, s * 2.2, c[j.k], 0.22);
+          ctx.fillStyle = rgba(lerp(c[j.k], [255, 255, 255], 0.25), 0.4); ctx.beginPath(); ctx.ellipse(x, y, s * pul, s * 0.75 / pul, 0, Math.PI, 0); ctx.fill();
+          ctx.strokeStyle = rgba(c[j.k], 0.45); ctx.lineWidth = 1.4;
+          for (let k = 0; k < 6; k++) { const tx = x + (k / 5 - 0.5) * s * 1.6 * pul; ctx.beginPath(); ctx.moveTo(tx, y); for (let q = 1; q <= 10; q++) ctx.lineTo(tx + Math.sin(tt * 2 + q * 0.6 + k + j.ph) * s * 0.12 * q * 0.3, y + q * s * 0.22); ctx.stroke(); }
+        }
+        SRC();
+        for (const p of bubbles) {
+          p.y -= 0.0012 * p.v * sp; if (p.y < -0.03) { p.y = 1.03; p.x = rnd(); }
+          const x = p.x * W + Math.sin(tt * 1.5 + p.ph) * 6; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, p.y * H, p.r, 0, TAU); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(x - p.r * 0.4, p.y * H - p.r * 0.5, 1.5, 1.5);
+        }
+      };
+    },
+
     // 5 · Genre-Welten: eine kleine Szene passend zum Genre, eingefärbt in die Cover-Farben
     worlds(rng, e, world) { return (WORLDS[world] || WORLDS.space)(rng, e); },
   };
@@ -529,6 +784,74 @@
           ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = mix(lerp(c[2], [230, 240, 255], 0.55 - li * 0.15), 0.55 - li * 0.12); ctx.fill();
         });
         for (const p of flakes) { p.y += 0.0008 * p.v * (0.6 + e) * sp; p.x += Math.sin(tt * 0.8 + p.ph) * 0.0005 * sp; if (p.y > 1.03) { p.y = -0.03; p.x = rnd(); } ctx.fillStyle = `rgba(255,255,255,${0.4 + p.s * 0.15})`; ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.s * (1 + b * 0.25), 0, TAU); ctx.fill(); }
+      };
+    },
+    // Wüste bei Nacht: Dünen, großer Mond, Sternschnuppen (Titel mit Desert/Sand, arabische Musik)
+    desert(rng, e) {
+      const dunes = [0, 1, 2, 3].map((li) => ({ base: 0.62 + li * 0.1, f: 0.8 + rng() * 1.6, ph: rng() * TAU, a: 0.04 + rng() * 0.05, v: 0.004 * (li + 1) }));
+      const stars = Array.from({ length: 160 }, () => [rng(), rng() * 0.6, rng()]); const mx = 0.2 + rng() * 0.6; let shoot = null;
+      return (tt, b, c) => {
+        ctx.fillStyle = vgrad(0, H * 0.7, [[0, mix(c[0], 0.25)], [1, mix(lerp(c[0], c[1], 0.45), 0.6)]]); ctx.fillRect(0, 0, W, H);
+        for (const s of stars) { ctx.fillStyle = `rgba(255,255,255,${0.15 + 0.55 * Math.abs(Math.sin(tt * 0.5 + s[2] * 11)) * s[2]})`; ctx.fillRect(s[0] * W, s[1] * H, 1.3, 1.3); }
+        L(); glow(mx * W, H * 0.3, R * 0.45, c[3], 0.25 + b * 0.08); SRC();
+        ctx.fillStyle = rgba(lerp(c[3], [255, 245, 225], 0.7), 1); ctx.beginPath(); ctx.arc(mx * W, H * 0.3, R * 0.11 * (1 + b * 0.02), 0, TAU); ctx.fill();
+        dunes.forEach((d, li) => {
+          ctx.beginPath(); ctx.moveTo(0, H);
+          for (let x = 0; x <= W + 8; x += 8) { const u = x / W; ctx.lineTo(x, H * (d.base + Math.sin(u * d.f * TAU + d.ph + tt * d.v) * d.a + Math.sin(u * 9 + d.ph) * 0.008)); }
+          ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = vgrad(H * (d.base - d.a), H, [[0, mix(lerp(c[1], c[3], 0.35), 0.8 - li * 0.15)], [1, mix(lerp(c[0], c[1], 0.3), 0.35)]]); ctx.fill();
+          ctx.strokeStyle = rgba(lerp(c[3], [255, 240, 220], 0.5), 0.35 - li * 0.06); ctx.lineWidth = 1.5; ctx.stroke();
+        });
+        if (!shoot && rnd() < 0.003 * sp) shoot = { x: rnd() * W, y: rnd() * H * 0.3, p: 0 };
+        if (shoot) { shoot.p += 0.03 * sp; const x = shoot.x + shoot.p * R * 0.5; const y = shoot.y + shoot.p * R * 0.25; ctx.strokeStyle = rgba(c[3], 1 - shoot.p); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - R * 0.1, y - R * 0.05); ctx.stroke(); if (shoot.p >= 1) shoot = null; }
+      };
+    },
+    // Kirschblüten: Zweige am Rand, fallende Blütenblätter, weiche Sonne (J-/K-Pop, „Bloom“, „Spring“)
+    blossom(rng, e) {
+      const petals = Array.from({ length: Math.round(70 * K()) }, () => ({ x: rng(), y: rng(), s: 3 + rng() * 6, r: rng() * TAU, vr: (rng() - 0.5) * 0.06, v: 0.4 + rng(), ph: rng() * TAU }));
+      const side = rng() < 0.5 ? 0 : 1; const branches = [];
+      const grow = (x, y, a, len, w, depth) => { const x2 = x + Math.cos(a) * len; const y2 = y + Math.sin(a) * len; branches.push([x, y, x2, y2, w, depth]); if (depth < 5) { grow(x2, y2, a + 0.3 + rng() * 0.4, len * 0.7, w * 0.65, depth + 1); if (rng() < 0.8) grow(x2, y2, a - 0.3 - rng() * 0.4, len * 0.65, w * 0.6, depth + 1); } };
+      grow(0, 0.05, 0.25 + rng() * 0.3, 0.28, 0.03, 0); const flowers = branches.filter((q) => q[5] >= 3).map((q) => [q[2], q[3], 0.6 + rng() * 0.8]);
+      return (tt, b, c) => {
+        const pink = lerp(c[3], [255, 190, 215], 0.45);
+        ctx.fillStyle = vgrad(0, H, [[0, mix(lerp(c[0], c[2], 0.3), 0.55)], [1, mix(lerp(c[0], pink, 0.25), 0.5)]]); ctx.fillRect(0, 0, W, H);
+        L(); glow(W * (side ? 0.25 : 0.75), H * 0.35, R * 0.6, pink, 0.2 + b * 0.08); SRC();
+        ctx.save(); if (side) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+        const sway = Math.sin(tt * 0.5) * 0.004; ctx.strokeStyle = mix(c[0], 0.3); ctx.lineCap = 'round';
+        for (const [x1, y1, x2, y2, w] of branches) { ctx.lineWidth = Math.max(1, w * R); ctx.beginPath(); ctx.moveTo(x1 * R, (y1 + sway * x1 * 4) * H); ctx.lineTo(x2 * R, (y2 + sway * x2 * 4) * H); ctx.stroke(); }
+        L(); for (const [x, y, s] of flowers) { glow(x * R, (y + sway * x * 4) * H, R * 0.06 * s * (1 + b * 0.15), pink, 0.45); glow(x * R, (y + sway * x * 4) * H, R * 0.018 * s, [255, 255, 255], 0.5); }
+        SRC(); ctx.restore();
+        for (const p of petals) {
+          p.y += 0.0007 * p.v * (0.6 + e) * sp; p.x += (Math.sin(tt * 0.7 + p.ph) * 0.0006 + 0.0003) * sp; p.r += p.vr * sp; if (p.y > 1.03) { p.y = -0.03; p.x = rnd(); } if (p.x > 1.03) p.x = -0.03;
+          ctx.save(); ctx.translate(p.x * W, p.y * H); ctx.rotate(p.r); ctx.scale(1, Math.abs(Math.sin(tt * 1.3 + p.ph)) * 0.6 + 0.4);
+          ctx.fillStyle = rgba(pink, 0.75); ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, TAU); ctx.fill(); ctx.restore();
+        }
+      };
+    },
+    // Gewitter: schwere Wolken, schräger Regen und Blitze auf dem Beat (Metal, Hard Rock, „Storm“, „Thunder“)
+    storm(rng, e) {
+      const clouds = Array.from({ length: 12 }, () => ({ x: rng() * 1.2 - 0.1, y: rng() * 0.32, r: 0.15 + rng() * 0.2, v: 0.004 + rng() * 0.006 }));
+      const rain = Array.from({ length: Math.round(160 * K()) }, () => ({ x: rng(), y: rng(), v: 0.7 + rng() * 0.6, l: 10 + rng() * 18 }));
+      const slant = 0.15 + rng() * 0.25; const every = e > 0.7 ? 4 : 8; let lastB = -1; let bolt = null; let flash = 0;
+      const mkBolt = () => { const pts = [[0.15 + rnd() * 0.7, 0.18]]; while (pts[pts.length - 1][1] < 0.8) { const [x, y] = pts[pts.length - 1]; pts.push([x + (rnd() - 0.5) * 0.08, y + 0.03 + rnd() * 0.05]); } return { pts, life: 1 }; };
+      return (tt, b, c) => {
+        ctx.fillStyle = vgrad(0, H, [[0, mix(c[0], 0.35)], [1, mix(c[0], 0.12)]]); ctx.fillRect(0, 0, W, H);
+        if (beatN !== lastB) { lastB = beatN; if (beatN % every === 0 && st.playing && !RMQ.matches && rnd() < 0.7) { bolt = mkBolt(); flash = 1; } }
+        if (flash > 0.02) { ctx.fillStyle = rgba(lerp(c[3], [255, 255, 255], 0.7), 0.22 * flash); ctx.fillRect(0, 0, W, H); flash *= 0.8 ** sp; }
+        for (const q of clouds) {
+          const x = ((q.x + tt * q.v) % 1.4 - 0.2) * W; const y = q.y * H; const r = q.r * R * 1.3;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r); const lit = lerp(lerp(c[0], c[2], 0.25), [255, 255, 255], flash * 0.3);
+          g.addColorStop(0, mix(lit, 0.55)); g.addColorStop(1, rgba(lit, 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        if (bolt) {
+          L(); ctx.lineJoin = 'round';
+          for (const [lw, o] of [[10, 0.15], [3, 0.9]]) { ctx.strokeStyle = rgba(lerp(c[3], [255, 255, 255], 0.6), o * bolt.life); ctx.lineWidth = lw; ctx.beginPath(); bolt.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H))); ctx.stroke(); }
+          SRC(); bolt.life -= 0.06 * sp; if (bolt.life <= 0) bolt = null;
+        }
+        ctx.strokeStyle = rgba(lerp(c[3], [255, 255, 255], 0.5), 0.28); ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (const d of rain) { d.y += 0.012 * d.v * sp; d.x += 0.012 * d.v * slant * sp * (H / W); if (d.y > 1.05) { d.y = -0.05; d.x = rnd() * 1.2 - 0.2; } const x = d.x * W; const y = d.y * H; ctx.moveTo(x, y); ctx.lineTo(x - d.l * slant, y - d.l); }
+        ctx.stroke();
+        ctx.fillStyle = mix(c[0], 0.08); ctx.fillRect(0, H * 0.93, W, H * 0.07);
       };
     },
   };
@@ -792,43 +1115,71 @@
     return { colors: [hsl(hue + sh[0], 50, 9), hsl(hue + sh[1], sat + 10, 58), hsl(hue + sh[2], sat, 55), hsl(hue + sh[3], 85, 70)], bpm, energy };
   }
 
-  // Welches Design zu welchem Song: Gewichte [Flüssig, Bühnenlicht, Landschaft, Partikel, Welten] je Hauptgenre
+  // Welches Design zu welchem Song: Grundgewichte je Hauptgenre (fehlende = 1.5), danach Stil, Energie und Titel
   const DW = {
-    'Pop': [2, 2, 0.5, 3, 1.5], 'Hip-Hop & Rap': [1, 2.5, 1, 2, 2.5], 'Rock': [1, 3, 1.5, 2, 1], 'Electronic & Dance': [1, 3, 3, 1, 1.5],
-    'R&B & Soul': [3, 2, 0.3, 1.5, 2], 'Indie & Alternative': [2, 1, 1, 2.5, 2], 'Jazz': [2, 3, 0.2, 1, 2], 'Klassik': [3, 1, 1.5, 1, 2],
-    'Country & Folk': [1, 1, 0.5, 1.5, 3.5], 'Metal': [0.5, 3, 2.5, 2, 0.5], 'Latin': [1.5, 2, 0.5, 2, 3], 'Reggae & Dancehall': [2, 1, 0.5, 1, 3.5],
-    'Blues': [2, 2.5, 0.2, 1, 2.5], 'Schlager & Volksmusik': [1, 2.5, 0.5, 2.5, 2], 'Soundtrack': [2.5, 1, 2, 1, 3],
+    'Pop': { liquid: 2, lights: 2, terrain: 0.5, particles: 3, worlds: 1.5, vinyl: 1, kaleido: 2, ink: 1, aurora: 0.5, lava: 1.5, vhs: 1, eqring: 2, underwater: 1 },
+    'Hip-Hop & Rap': { liquid: 1, lights: 2.5, terrain: 1, particles: 2, worlds: 2.5, vinyl: 2, kaleido: 1, ink: 0.5, aurora: 0.3, lava: 1, vhs: 3, eqring: 2.5, underwater: 0.5 },
+    'Rock': { liquid: 1, lights: 3, terrain: 1.5, particles: 2, worlds: 1, vinyl: 2.5, kaleido: 1, ink: 0.5, aurora: 0.5, lava: 1, vhs: 2, eqring: 1.5, underwater: 0.3 },
+    'Electronic & Dance': { liquid: 1, lights: 3, terrain: 3, particles: 1, worlds: 1.5, vinyl: 0.5, kaleido: 3, ink: 1, aurora: 1, lava: 0.5, vhs: 1.5, eqring: 3, underwater: 1 },
+    'R&B & Soul': { liquid: 3, lights: 2, terrain: 0.3, particles: 1.5, worlds: 2, vinyl: 3, kaleido: 1, ink: 2, aurora: 1, lava: 2.5, vhs: 1, eqring: 1, underwater: 1.5 },
+    'Indie & Alternative': { liquid: 2, lights: 1, terrain: 1, particles: 2.5, worlds: 2, vinyl: 2, kaleido: 1.5, ink: 2.5, aurora: 1.5, lava: 1.5, vhs: 2, eqring: 1, underwater: 2 },
+    'Jazz': { liquid: 2, lights: 3, terrain: 0.2, particles: 1, worlds: 2, vinyl: 3.5, kaleido: 0.5, ink: 2.5, aurora: 0.5, lava: 1.5, vhs: 0.5, eqring: 0.5, underwater: 1 },
+    'Klassik': { liquid: 3, lights: 1, terrain: 1.5, particles: 1, worlds: 2, vinyl: 2, kaleido: 1.5, ink: 3, aurora: 3, lava: 0.3, vhs: 0.1, eqring: 0.3, underwater: 1.5 },
+    'Country & Folk': { liquid: 1, lights: 1, terrain: 0.5, particles: 1.5, worlds: 3.5, vinyl: 2.5, kaleido: 0.3, ink: 1, aurora: 2, lava: 0.5, vhs: 0.5, eqring: 0.5, underwater: 0.5 },
+    'Metal': { liquid: 0.5, lights: 3, terrain: 2.5, particles: 2, worlds: 2, vinyl: 1, kaleido: 1, ink: 0.3, aurora: 0.3, lava: 0.3, vhs: 2.5, eqring: 2.5, underwater: 0.2 },
+    'Latin': { liquid: 1.5, lights: 2, terrain: 0.5, particles: 2, worlds: 3, vinyl: 1, kaleido: 2, ink: 1, aurora: 0.3, lava: 2, vhs: 1, eqring: 2, underwater: 1.5 },
+    'Reggae & Dancehall': { liquid: 2, lights: 1, terrain: 0.5, particles: 1, worlds: 3.5, vinyl: 2, kaleido: 1.5, ink: 1, aurora: 0.3, lava: 2.5, vhs: 1, eqring: 1, underwater: 2.5 },
+    'Blues': { liquid: 2, lights: 2.5, terrain: 0.2, particles: 1, worlds: 2.5, vinyl: 3.5, kaleido: 0.3, ink: 2, aurora: 0.5, lava: 1.5, vhs: 1, eqring: 0.5, underwater: 0.5 },
+    'Schlager & Volksmusik': { liquid: 1, lights: 2.5, terrain: 0.5, particles: 2.5, worlds: 2, vinyl: 2, kaleido: 1.5, ink: 0.5, aurora: 1, lava: 1.5, vhs: 0.5, eqring: 1.5, underwater: 0.5 },
+    'Soundtrack': { liquid: 2.5, lights: 1, terrain: 2, particles: 1, worlds: 3, vinyl: 0.5, kaleido: 1, ink: 2.5, aurora: 3, lava: 0.3, vhs: 0.3, eqring: 0.5, underwater: 2.5 },
   };
+  // Stile und Titelwörter, die bestimmte Designs nach vorn schieben
+  const DSTYLE = [
+    [/techno|house|trance|drum (and|&) bass|dnb|dubstep|edm|rave|hardstyle|bass music/i, { lights: 2, terrain: 2, eqring: 2, kaleido: 2 }],
+    [/ambient|chill|new age|downtempo|lounge/i, { liquid: 2, worlds: 2, ink: 2, aurora: 2, underwater: 2, lights: -1 }],
+    [/lo-?fi/i, { vhs: 2, vinyl: 1.5, worlds: 1 }], [/synthwave|80s|new wave|retrowave|outrun/i, { worlds: 3, terrain: 2, vhs: 2 }],
+    [/psychedel|stoner|acid/i, { kaleido: 4, lava: 3 }], [/funk|disco|70s|motown|soul/i, { lava: 2.5, vinyl: 2 }], [/vaporwave|grunge|90s/i, { vhs: 3 }],
+    [/jazz|blues|swing|bebop/i, { vinyl: 2 }], [/shoegaze|dream ?pop|ethereal/i, { underwater: 2.5, ink: 2 }],
+  ];
+  const DESIGN_KW = [
+    [/vinyl|record|platte|groove|spin/i, 'vinyl'], [/kaleido|mirror|spiegel|prism|trip|illusion/i, 'kaleido'], [/ink|tinte|paint|colou?r|farbe/i, 'ink'],
+    [/aurora|northern|polar|nordlicht|arctic/i, 'aurora'], [/lava|melt|psyche|groovy/i, 'lava'], [/tape|vhs|video|\btv\b|static|glitch|rewind/i, 'vhs'],
+    [/bass|beat|drop|loud|pump|speaker|boom/i, 'eqring'], [/underwater|deep|dive|tauch|aqua|jelly|abyss|tiefsee/i, 'underwater'],
+  ];
+  // Energie: positive Werte = mag energiegeladene Songs, negative = ruhige
+  const DENERGY = { liquid: -2, lights: 2, terrain: 1.5, particles: 0, worlds: -1, vinyl: -0.5, kaleido: 1, ink: -2, aurora: -2, lava: -1, vhs: 1.5, eqring: 2.5, underwater: -2 };
   // Welt für „Genre-Welten“: zuerst Schlüsselwörter im Titel, dann der Stil, dann das Hauptgenre
   const WORLD_KW = [
-    [/christmas|weihnacht|xmas|snow|schnee|winter|holiday|neige|nieve|jul\b/i, 'winter'], [/rain|regen|cry|tears|alone|lonely|sad|pluie|lluvia|pioggia/i, 'window'],
+    [/christmas|weihnacht|xmas|snow|schnee|winter|holiday|neige|nieve|jul\b/i, 'winter'], [/storm|thunder|gewitter|donner|lightning|blitz|hurricane|tempest|sturm/i, 'storm'],
+    [/desert|wüste|sand|dune|mirage|sahara|heat\b|hitze/i, 'desert'], [/bloom|blossom|flower|blume|blüte|spring|frühling|cherry|sakura|garden|petal/i, 'blossom'],
+    [/rain|regen|cry|tears|alone|lonely|sad|pluie|lluvia|pioggia/i, 'window'],
     [/ocean|sea\b|meer|beach|strand|summer|sommer|island|surf|tropic|playa|sun\b|sonne/i, 'ocean'], [/star|stern|space|galax|universe|cosmic|moon|mond|planet|orbit/i, 'space'],
     [/night|nacht|city|stadt|street|midnight|downtown|nuit|noche|notte/i, 'city'], [/fire|feuer|forest|wald|home|country|river|camp/i, 'campfire'],
     [/80s|retro|neon|drive|synth|turbo|highway|cyber/i, 'synth'],
   ];
   const WORLD_STYLE = [
-    [/christmas|holiday/i, 'winter'], [/lo-?fi|blues|sad|chill/i, 'window'], [/synthwave|synth|new wave|80s|italo|retrowave|outrun|electro/i, 'synth'],
+    [/christmas|holiday/i, 'winter'], [/k-pop|j-pop|city pop|anime|kawaii/i, 'blossom'], [/arabic|middle eastern|desert|tuareg|raï/i, 'desert'], [/metal|hard rock|grunge|industrial|hardcore/i, 'storm'],
+    [/lo-?fi|blues|sad|chill/i, 'window'], [/synthwave|synth|new wave|80s|italo|retrowave|outrun|electro/i, 'synth'],
     [/folk|country|americana|acoustic|singer-songwriter|bluegrass/i, 'campfire'], [/reggae|dancehall|reggaeton|tropical|bossa|samba|salsa|afrobeat|latin/i, 'ocean'],
     [/ambient|soundtrack|score|classical|post-rock|new age|space/i, 'space'], [/hip ?hop|rap|trap|drill|r&b|soul|grime/i, 'city'],
   ];
-  const WORLD_GENRE = { 'Hip-Hop & Rap': 'city', 'R&B & Soul': 'city', 'Jazz': 'city', 'Country & Folk': 'campfire', 'Rock': 'campfire', 'Metal': 'campfire',
+  const WORLD_GENRE = { 'Hip-Hop & Rap': 'city', 'R&B & Soul': 'city', 'Jazz': 'city', 'Country & Folk': 'campfire', 'Rock': 'campfire', 'Metal': 'storm',
     'Reggae & Dancehall': 'ocean', 'Latin': 'ocean', 'Pop': 'ocean', 'Schlager & Volksmusik': 'ocean', 'Klassik': 'space', 'Soundtrack': 'space',
     'Blues': 'window', 'Indie & Alternative': 'window', 'Electronic & Dance': 'synth' };
-  const WORLD_IDS = ['window', 'synth', 'city', 'campfire', 'ocean', 'space', 'winter'];
+  const WORLD_IDS = ['window', 'synth', 'city', 'campfire', 'ocean', 'space', 'winter', 'desert', 'blossom', 'storm'];
   function pickDesign(tr, pr) {
     const seed = hash(`${tr.id}|${tr.name}|${tr.artists}`); const rng = mulberry(seed);
-    const styles = (tr.styles || []).join(' ');
-    const w = (DW[tr.genre] || [2, 2, 1.5, 2, 2]).slice(); const add = (i, v) => { w[i] = Math.max(0.05, w[i] + v); };
-    if (/techno|house|trance|drum (and|&) bass|dnb|dubstep|edm|rave|hardstyle|bass music/i.test(styles)) { add(1, 2); add(2, 2); }
-    if (/ambient|chill|lo-?fi|new age|downtempo|lounge/i.test(styles)) { add(0, 2); add(4, 2); add(1, -1); }
-    if (/synthwave|80s|new wave|retrowave/i.test(styles)) { add(4, 3); add(2, 2); }
+    const styles = (tr.styles || []).join(' '); const base = DW[tr.genre] || {};
+    const w = Object.fromEntries(DESIGNS.map((id) => [id, base[id] ?? 1.5])); const add = (id, v) => { w[id] = Math.max(0.05, w[id] + v); };
+    for (const [re, m] of DSTYLE) if (re.test(styles)) for (const [id, v] of Object.entries(m)) add(id, v);
+    const dk = DESIGN_KW.find((r) => r[0].test(tr.name || '')); if (dk) add(dk[1], 3);
     const kw = WORLD_KW.find((r) => r[0].test(tr.name || ''));
-    if (kw) add(4, kw[1] === 'winter' ? 5 : 1.5);
-    const e = pr.energy; add(1, (e - 0.5) * 2); add(2, (e - 0.5) * 1.5); add(0, (0.5 - e) * 2); add(4, 0.5 - e);
-    if (!tr.image) w[3] *= 0.2; // ohne Cover keine Cover-Partikel
-    if (S.last) w[DESIGNS.indexOf(S.last)] *= 0.35; // Abwechslung: dasselbe Design wie beim Song davor kommt seltener
-    let x = rng() * w.reduce((s2, v) => s2 + v, 0); let id = DESIGNS[DESIGNS.length - 1];
-    for (let i = 0; i < DESIGNS.length; i++) { x -= w[i]; if (x <= 0) { id = DESIGNS[i]; break; } }
+    if (kw) add('worlds', kw[1] === 'winter' ? 5 : 1.5);
+    const e = pr.energy; for (const id of DESIGNS) add(id, (e - 0.5) * DENERGY[id]);
+    if (!tr.image) { w.particles *= 0.2; w.kaleido *= 0.3; } // ohne Cover keine Cover-Partikel und kaum Kaleidoskop
+    if (S.last) w[S.last] *= 0.35; // Abwechslung: dasselbe Design wie beim Song davor kommt seltener
+    let x = rng() * DESIGNS.reduce((s2, id) => s2 + w[id], 0); let id = DESIGNS[DESIGNS.length - 1];
+    for (const d of DESIGNS) { x -= w[d]; if (x <= 0) { id = d; break; } }
     if (kw?.[1] === 'winter' || /christmas|holiday/i.test(styles)) id = 'worlds'; // Weihnachtslieder: immer die Winterwelt
     const world = kw?.[1] || WORLD_STYLE.find((r) => r[0].test(styles))?.[1] || WORLD_GENRE[tr.genre] || WORLD_IDS[seed % WORLD_IDS.length];
     return { id, world, seed };
@@ -862,10 +1213,11 @@
           const top = bins.filter((bn) => bn.w > 0).sort((a, b) => b.w - a.w);
           const art = blurArt(img);
           const px2 = pixelGrid(img);
-          if (!top.length || sumS / n < 12) { resolve({ art, px: px2, colors: null }); return; }
+          const sharp = document.createElement('canvas'); sharp.width = sharp.height = 160; sharp.getContext('2d').drawImage(img, 0, 0, 160, 160);
+          if (!top.length || sumS / n < 12) { resolve({ art, px: px2, sharp, colors: null }); return; }
           const pick = (bn) => [bn.h / bn.w, bn.s / bn.w, bn.l / bn.w];
           const [h1, s1] = pick(top[0]); const second = top[1] && top[1].w > top[0].w * 0.15 ? pick(top[1]) : [h1 + 40, s1, 55];
-          resolve({ art, px: px2, colors: [
+          resolve({ art, px: px2, sharp, colors: [
             hsl(h1, Math.min(60, s1), 8),
             hsl(h1, Math.max(55, s1), 58),
             hsl(second[0], Math.max(50, second[1]), 55),
@@ -1100,7 +1452,7 @@
       if (!first) snapshot();
       setColors(pr.colors); st.bpm = pr.bpm; st.eT = pr.energy; st.e = pr.energy;
       const pick = pickDesign(tr, pr); S.seed = pick.seed; S.world = pick.world; S.auto = pick.id; S.last = pick.id;
-      G.art = null; G.px = null; buildDesign(pick.id);
+      G.art = null; G.px = null; G.sharp = null; buildDesign(pick.id);
       updateUI(now);
       const cover = coverP || loadCover(tr.image);
       if (mode !== 'back' && curEntry && curEntry.track.id !== tr.id && hist[hist.length - 1]?.track.id !== curEntry.track.id) { hist.push(curEntry); if (hist.length > 30) hist.shift(); }
@@ -1110,7 +1462,7 @@
         if (!cv2 || st.key !== tr.id) return;
         if (cv2.colors) setColors(cv2.colors);
         snapshot();
-        G.art = cv2.art; G.px = cv2.px || null;
+        G.art = cv2.art; G.px = cv2.px || null; G.sharp = cv2.sharp || null;
       });
       loadVideo(tr);
       if (mode === 'back') { upTry.key = tr.id; upTry.n = 2; upTry.at = now; } else loadUpNext(tr.id);

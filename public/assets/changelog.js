@@ -7,6 +7,22 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-10b',
+    date: '2026-12-10',
+    items: [
+      {
+        icon: '💿',
+        t: ['8 neue Stage-Designs', '8 new Stage designs', '8 nouveaux designs du Stage', '8 nuevos diseños del Stage', '8 nuovi design dello Stage', '8 nya Stage-designer', '8 nye Stage-designs'],
+        d: ['Plattenteller, Kaleidoskop, Tinte im Wasser, Polarlicht, Lavalampe, VHS-Glitch, Equalizer-Kreis und Unterwasser – jetzt 13 Designs, die sich jedem Song anpassen.', 'Turntable, Kaleidoscope, Ink in Water, Aurora, Lava Lamp, VHS Glitch, Equalizer Ring and Underwater – now 13 designs that adapt to every song.', 'Platine vinyle, Kaléidoscope, Encre dans l’eau, Aurore boréale, Lampe à lave, Glitch VHS, Cercle égaliseur et Sous l’eau – 13 designs qui s’adaptent à chaque titre.', 'Tocadiscos, Caleidoscopio, Tinta en el agua, Aurora boreal, Lámpara de lava, Glitch VHS, Anillo ecualizador y Bajo el agua: ya son 13 diseños que se adaptan a cada canción.', 'Giradischi, Caleidoscopio, Inchiostro nell’acqua, Aurora boreale, Lampada lava, Glitch VHS, Anello equalizzatore e Sott’acqua – ora 13 design che si adattano a ogni brano.', 'Skivspelare, Kalejdoskop, Bläck i vatten, Norrsken, Lavalampa, VHS-glitch, Equalizer-ring och Under vatten – nu 13 designer som anpassar sig efter varje låt.', 'Pladespiller, Kalejdoskop, Blæk i vand, Nordlys, Lavalampe, VHS-glitch, Equalizer-ring og Under vandet – nu 13 designs, der tilpasser sig hver sang.'],
+      },
+      {
+        icon: '🌸',
+        t: ['Neue Genre-Welten', 'New genre worlds', 'Nouveaux mondes musicaux', 'Nuevos mundos de género', 'Nuovi mondi di genere', 'Nya genrevärldar', 'Nye genreverdener'],
+        d: ['Wüste bei Nacht, Kirschblüten und Gewitter mit Blitzen im Takt.', 'Desert at night, cherry blossoms and a thunderstorm with lightning on the beat.', 'Désert de nuit, cerisiers en fleurs et orage avec éclairs en rythme.', 'Desierto nocturno, cerezos en flor y tormenta con rayos al ritmo.', 'Deserto di notte, ciliegi in fiore e temporale con fulmini a tempo.', 'Öken om natten, körsbärsblom och åskväder med blixtar i takt.', 'Ørken om natten, kirsebærblomster og tordenvejr med lyn i takt.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-10a',
     date: '2026-12-10',
     items: [
