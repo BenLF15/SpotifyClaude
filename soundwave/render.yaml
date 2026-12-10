@@ -1,0 +1,62 @@
+# SoundWave – eigenständige Kopie von Spotlfy im Ordner soundwave/. Auf Render: Root Directory = soundwave
+# Render Blueprint (optional) – ein einziger Node-Web-Service + Postgres.
+# Der Sync (alle 30 Min.) und der tägliche Top-Snapshot laufen IN der App selbst,
+# ein separater Cron Job ist nicht nötig.
+# Manuell geht es genauso: Build Command `npm install`, Start Command `npm start`.
+
+databases:
+  - name: soundwave-db
+    # Free-Postgres wird von Render nach 30 Tagen gelöscht → für dauerhafte Historie basic-256mb.
+    plan: free
+    region: frankfurt
+    databaseName: soundwave
+    user: soundwave
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: soundwave
+    rootDir: soundwave
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: soundwave-db
+          property: connectionString
+      - key: SPOTIFY_CLIENT_ID
+        sync: false
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false
+      - key: TIMEZONE
+        value: Europe/Berlin
+      # optional: Last.fm-Hörerzahlen für die Bekanntheit der Platten (kostenloser Schlüssel: last.fm/api)
+      - key: LASTFM_API_KEY
+        sync: false
+      # optional: Musikvideos im Hintergrund der Now Playing Stage (console.cloud.google.com → YouTube Data API v3)
+      - key: YOUTUBE_API_KEY
+        sync: false
+      # optional: Konzert-Tipps (einer von beiden reicht; Ticketmaster: developer.ticketmaster.com, Bandsintown: artists.bandsintown.com)
+      - key: TICKETMASTER_API_KEY
+        sync: false
+      - key: BANDSINTOWN_APP_ID
+        sync: false
+      # optional: feste Schlüssel für Push-Benachrichtigungen (sonst einmalig erzeugt und in der DB gespeichert)
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      # Datenschutz (Angaben zum Verantwortlichen)
+      - key: OPERATOR_NAME
+        sync: false
+      - key: OPERATOR_ADDRESS
+        sync: false
+      - key: OPERATOR_EMAIL
+        sync: false
