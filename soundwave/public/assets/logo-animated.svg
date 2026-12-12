@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- SoundWave (animiert): eine Welle läuft einmal durch die Balken, dann Ruhe -->
+  <style>
+    .b { transform-box: fill-box; transform-origin: 50% 50%; animation: w 3.2s var(--e, cubic-bezier(.45,0,.2,1)) infinite; }
+    .b0 { animation-delay: 0.00s; } .b1 { animation-delay: 0.12s; } .b2 { animation-delay: 0.24s; } .b3 { animation-delay: 0.36s; } .b4 { animation-delay: 0.48s; } .b5 { animation-delay: 0.60s; } .b6 { animation-delay: 0.72s; }
+    @keyframes w { 0%, 40%, 100% { transform: scaleY(1); } 15% { transform: scaleY(0.45); } 28% { transform: scaleY(1.18); } }
+    @media (prefers-reduced-motion: reduce) { .b { animation: none; } }
+  </style>
+  <rect width="64" height="64" rx="15" fill="#1b1433"/>
+  <rect class="b b0" x="9.98" y="25.12" width="4.82" height="13.76" rx="2.41" fill="#38bdf8" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b1" x="16.52" y="19.96" width="4.82" height="24.08" rx="2.41" fill="#34d399" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b2" x="23.06" y="15.66" width="4.82" height="32.68" rx="2.41" fill="#a78bfa" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b3" x="29.59" y="12.22" width="4.82" height="39.56" rx="2.41" fill="#fcd34d" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b4" x="36.13" y="15.66" width="4.82" height="32.68" rx="2.41" fill="#fb7185" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b5" x="42.66" y="19.96" width="4.82" height="24.08" rx="2.41" fill="#34d399" stroke="#0b0716" stroke-width="0.95"/>
+  <rect class="b b6" x="49.20" y="25.12" width="4.82" height="13.76" rx="2.41" fill="#38bdf8" stroke="#0b0716" stroke-width="0.95"/>
+</svg>

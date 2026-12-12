@@ -1,0 +1,543 @@
+/* ==================================================================================== SoundWave – „Mixtape“
+   Eigene Formensprache, bewusst weit weg vom Spotify-Look:
+   - Funktionale Muster: Drückbare Dinge (Buttons, Chips, Tasten, Cover) sind „Tasten“ mit hartem Schatten
+     und geben beim Drücken nach. Flächen (Karten) liegen flach mit kräftiger Kontur.
+   - Wahrnehmung: Jede Rubrik hat eine eigene Kassetten-Farbe (html[data-area] → --area). Raum ist Tinten-Violett
+     (Nacht) oder Lavendel-Papier (Tag), dazu ein Lautsprecher-Punktraster als Textur.
+   - Schrift: Unbounded (breit, rund) für Marke, Titel und große Zahlen; Bricolage Grotesque für Text.
+   - Raster & Abstände nach Tailwind-Skala (4/8/12/16/24/32 px), Radien: Fläche 20, Taste 12, Chip 10,
+     Cover 8 – innen = außen minus Abstand.
+   - Farben nach Tailwind-Palette: amber-300, violet-400, rose-400, emerald-400, sky-400, fuchsia-400;
+     dunkle Schriftvarianten -700/-800 für den Tag-Modus (Kontrast ≥ 4,5:1). */
+
+@font-face { font-family: 'SW Display'; font-style: normal; font-display: swap; font-weight: 300 900; src: url('/vendor/sign/unbounded.woff2') format('woff2'); }
+@font-face { font-family: 'SW Display'; font-style: normal; font-display: swap; font-weight: 300 900; src: url('/vendor/sign/unbounded-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+A720-A7FF; }
+
+/* ------------------------------------------------------------------ Tokens */
+:root {
+  --display: 'SW Display', 'Bricolage', system-ui, sans-serif;
+  /* Rubrik-Farben (Kassetten-Etiketten) */
+  --c-start: #fcd34d;   --c-start-ink: #92400e;      /* amber-300 / amber-800 */
+  --c-stats: #a78bfa;   --c-stats-ink: #6d28d9;      /* violet-400 / violet-700 */
+  --c-history: #fb7185; --c-history-ink: #be123c;    /* rose-400 / rose-700 */
+  --c-collection: #34d399; --c-collection-ink: #065f46; /* emerald-400 / emerald-800 */
+  --c-friends: #38bdf8; --c-friends-ink: #075985;    /* sky-400 / sky-800 */
+  --c-profile: #e879f9; --c-profile-ink: #86198f;    /* fuchsia-400 / fuchsia-800 */
+  --area: var(--c-start); --area-ink: var(--c-start-ink);
+  --ink: #120c24;        /* Konturen/Schatten-Tinte */
+  --on-area: #120c24;
+  --r-panel: 20px; --r-key: 12px; --r-chip: 10px; --r-cover: 8px;
+  --press: 3px;          /* Tastenhub */
+}
+:root[data-area='stats'] { --area: var(--c-stats); --area-ink: var(--c-stats-ink); }
+:root[data-area='history'] { --area: var(--c-history); --area-ink: var(--c-history-ink); }
+:root[data-area='collection'] { --area: var(--c-collection); --area-ink: var(--c-collection-ink); }
+:root[data-area='friends'] { --area: var(--c-friends); --area-ink: var(--c-friends-ink); }
+:root[data-area='profile'], :root[data-area='admin'] { --area: var(--c-profile); --area-ink: var(--c-profile-ink); }
+
+/* Nacht (Standard) */
+:root, :root[data-theme='dark'] {
+  --bg: #1b1433; --surface: #241b42; --surface-2: #2c2250; --surface-3: #3a2e66;
+  --text: #fbf8ff; --text-2: #d4cbef; --text-3: #a196c6;
+  --ink-rgb: 251, 248, 255;
+  --line: rgba(251, 248, 255, 0.14);          /* Kontur von Flächen */
+  --line-key: #0b0716;                        /* Kontur von Tasten */
+  --hard: #0b0716;                            /* harter Schatten */
+  --grille: rgba(251, 248, 255, 0.05);
+  --tooltip-bg: #3a2e66;
+  --up: #34d399; --down: #fb7185;
+}
+/* Tag */
+:root[data-theme='light'] {
+  --bg: #efeafb; --surface: #ffffff; --surface-2: #ffffff; --surface-3: #e6dff7;
+  --text: #1b1433; --text-2: #3f3563; --text-3: #635a88;
+  --ink-rgb: 27, 20, 51;
+  --line: #1b1433; --line-key: #1b1433; --hard: #1b1433;
+  --grille: rgba(27, 20, 51, 0.07);
+  --tooltip-bg: #ffffff;
+  --up: #047857; --down: #be123c;
+}
+/* In Nacht und Tag ist die Signalfarbe die Rubrik-Farbe; Jahreszeiten behalten ihren eigenen Akzent */
+:root:not([data-theme='spring']):not([data-theme='summer']):not([data-theme='autumn']):not([data-theme='winter']) {
+  --accent: var(--area); --accent-2: var(--area); --accent-hover: var(--area); --on-accent: var(--on-area);
+  --accent-soft: color-mix(in srgb, var(--area) 18%, transparent);
+  --wave: var(--area);
+}
+:root[data-theme='light'] { --accent-2: var(--area-ink); }
+:root[data-theme='spring'], :root[data-theme='summer'] { --line: rgba(var(--ink-rgb), 0.2); --line-key: rgba(var(--ink-rgb), 0.85); --hard: rgba(var(--ink-rgb), 0.85); --grille: rgba(var(--ink-rgb), 0.06); --area: var(--accent); --on-area: var(--on-accent); }
+:root[data-theme='autumn'], :root[data-theme='winter'] { --line: rgba(var(--ink-rgb), 0.14); --line-key: #000; --hard: rgba(0, 0, 0, 0.75); --grille: rgba(var(--ink-rgb), 0.05); --area: var(--accent); --on-area: var(--on-accent); }
+
+/* ------------------------------------------------------------------ Grundlage */
+body {
+  background-color: var(--bg);
+  /* Lautsprecher-Grill: feines Punktraster */
+  background-image: radial-gradient(var(--grille) 1.2px, transparent 1.6px);
+  background-size: 16px 16px;
+  letter-spacing: 0;
+}
+.aurora { display: none; }
+h1, h2, h3, .brand strong, .login-card h1 { font-family: var(--display); letter-spacing: -0.02em; font-stretch: normal; }
+h2 { font-size: 1rem; font-weight: 650; line-height: 1.3; }
+.card-head h2, .card > h2 { font-size: 1.05rem; }
+.card-head p, .card-head .muted { font-size: 0.875rem; margin-top: 4px; }
+::selection { background: var(--area); color: var(--on-area); }
+
+/* Kleine Beschriftungen: Satzschreibung, ruhig */
+.kpi-label, .insight-label, .dstat span, .search-h, .ms-h, .pl-label, .mr-text span, .rack-label, .am-sub,
+.gs-sec h3, .tour-step, .np-label, .detail-kind, .news-kicker, .note-balance.big small, .rc-label,
+.wr-entry-txt small, .wh-kicker, .st-tiles span, .st-summary span, .st-rec span {
+  text-transform: none !important; letter-spacing: 0 !important; font-size: 0.8rem;
+}
+
+/* ------------------------------------------------------------------ Tasten (alles Drückbare) */
+.btn, .subtab, .gsearch-btn, .profile-btn, .auth-choice-btn, .login-lang button {
+  border: 2px solid var(--line-key) !important;
+  box-shadow: 0 var(--press) 0 var(--hard);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background-color 0.15s, color 0.15s;
+}
+.btn:active, .subtab:active, .gsearch-btn:active, .profile-btn:active, .login-lang button:active {
+  transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard);
+}
+.btn {
+  height: 44px; padding: 0 20px; border-radius: var(--r-key);
+  font-weight: 700; font-size: 0.9rem; letter-spacing: 0;
+  background: var(--surface-2); color: var(--text);
+}
+.btn:hover { background: var(--surface-3); }
+.btn-xs { height: 32px; padding: 0 12px; border-radius: var(--r-chip); font-size: 0.78rem; box-shadow: 0 2px 0 var(--hard); }
+.btn-xs:active { transform: translateY(2px); }
+.btn-primary, .btn-primary:hover { background: var(--area); color: var(--on-area); }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-ghost { background: transparent; color: var(--text); }
+.btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn-danger { color: var(--down); }
+.btn.icon, .icon-btn { width: 44px; padding: 0; }
+.link-btn { color: var(--accent-2); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.btn:focus-visible, .subtab:focus-visible, .segmented button:focus-visible, .tabs button:focus-visible, input:focus-visible,
+.link-btn:focus-visible, .bottom-nav button:focus-visible, .gsearch-btn:focus-visible, .profile-btn:focus-visible {
+  outline: 3px solid var(--area); outline-offset: 3px;
+}
+
+.gsearch-btn { width: 44px; height: 44px; border-radius: var(--r-key) !important; background: var(--surface) !important; color: var(--text); }
+.gsearch-btn svg { stroke-width: 2.4; }
+.profile-btn { width: 44px; height: 44px; border-radius: var(--r-key) !important; background: var(--c-profile) !important; color: var(--on-area); }
+.profile-btn img { border-radius: 9px; }
+.profile-btn:hover, .profile-btn.is-active { box-shadow: 0 var(--press) 0 var(--hard), 0 0 0 3px color-mix(in srgb, var(--c-profile) 40%, transparent); }
+
+/* Zeitraum-Wahl: Reihe von Kassetten-Tasten */
+.segmented { background: transparent; border: 0; padding: 0 0 var(--press); gap: 8px; border-radius: 0; overflow-x: auto; }
+.segmented button {
+  height: 36px; padding: 0 14px; border-radius: var(--r-chip);
+  border: 2px solid var(--line-key); background: var(--surface); color: var(--text-2); font-weight: 700;
+  box-shadow: 0 var(--press) 0 var(--hard); transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background 0.15s;
+}
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-selected='true'] { background: var(--area); color: var(--on-area); transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard); }
+.segmented .seg-pill { display: none; }
+.segmented.small button { height: 30px; padding: 0 10px; font-size: 0.78rem; }
+
+.subtabs { gap: 8px; padding-bottom: var(--press); }
+.subtab { height: 36px; border-radius: var(--r-chip); background: var(--surface); color: var(--text-2); font-weight: 700; }
+.subtab[aria-selected='true'] { background: var(--area); color: var(--on-area); border-color: var(--line-key); transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard); }
+
+/* Eingabefelder */
+input[type='text'], input[type='search'], input[type='password'], input[type='email'], input[type='date'], input[type='number'], select, textarea,
+.login-form input {
+  border: 2px solid var(--line) !important; border-radius: var(--r-key) !important;
+  background: var(--surface-2) !important; color: var(--text);
+}
+input:focus, select:focus, textarea:focus { border-color: var(--area) !important; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--area) 30%, transparent); }
+
+/* ------------------------------------------------------------------ Flächen */
+.card {
+  background: var(--surface); border: 2px solid var(--line); border-radius: var(--r-panel);
+  box-shadow: none; padding: 16px;
+}
+:root[data-theme='light'] .card { box-shadow: 4px 4px 0 var(--hard); }
+@media (min-width: 900px) { .card { padding: 24px; } }
+.card-head { margin-bottom: 16px; }
+.dialog {
+  border-radius: 24px !important; border: 2px solid var(--line-key) !important; background: var(--surface) !important;
+  box-shadow: 0 8px 0 var(--hard), 0 30px 60px -20px rgba(0, 0, 0, 0.6) !important;
+}
+.dialog::backdrop { background: rgba(11, 7, 22, 0.7); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.notice, .banner {
+  border-radius: var(--r-panel) !important; border: 2px solid var(--line-key) !important;
+  background: var(--surface) !important; box-shadow: 0 4px 0 var(--hard);
+}
+.notice-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-chip); background: var(--area); border: 2px solid var(--line-key); flex: none; font-size: 1.1rem; }
+.toast { border-radius: var(--r-key); border: 2px solid var(--line-key); background: var(--area); color: var(--on-area); font-weight: 700; box-shadow: 0 4px 0 var(--hard); }
+.toast.error { background: var(--c-history); }
+.chip { border-radius: 6px; border: 1.5px solid var(--line); background: transparent; }
+.empty { font-size: 0.9rem; }
+
+/* ------------------------------------------------------------------ Kopfzeile */
+.topbar { padding-top: calc(16px + var(--safe-top)); padding-bottom: 12px; }
+.brand { gap: 12px; }
+.brand-logo { border-radius: 12px; box-shadow: 0 var(--press) 0 var(--hard); border: 2px solid var(--line-key); }
+.brand strong { font-size: 1.15rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.brand span.muted { font-size: 0.75rem; margin-top: 4px; }
+.topbar-actions { gap: 8px; }
+
+/* Bereichs-Tabs (Tablet): Kassetten-Etiketten */
+.subnav { background: transparent; border-bottom: 0; }
+.tabs { gap: 8px; padding-top: 4px; padding-bottom: 8px; }
+.tabs .tab-ink { display: none; }
+.tabs button {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 16px; border-radius: var(--r-key);
+  font-family: var(--display); font-weight: 600; font-size: 0.8rem; letter-spacing: -0.01em;
+  color: var(--text-2); border: 2px solid transparent;
+}
+.tabs button::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--dot, var(--text-3)); border: 1.5px solid var(--line-key); flex: none; }
+.tabs button[data-group='start'] { --dot: var(--c-start); }
+.tabs button[data-group='stats'] { --dot: var(--c-stats); }
+.tabs button[data-group='history'] { --dot: var(--c-history); }
+.tabs button[data-group='collection'] { --dot: var(--c-collection); }
+.tabs button[data-group='friends'] { --dot: var(--c-friends); }
+.tabs button:hover { color: var(--text); background: var(--surface); }
+.tabs button[aria-selected='true'] {
+  color: var(--on-area); background: var(--dot); border-color: var(--line-key); box-shadow: 0 var(--press) 0 var(--hard);
+}
+.tabs button[aria-selected='true']::before { background: var(--on-area); }
+
+/* Desktop: Seitenleiste wie ein Kassettenregal */
+@media (min-width: 1100px) {
+  :root { --rail: 232px; }
+  body { padding-left: var(--rail); }
+  .subnav {
+    position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: var(--rail);
+    padding: calc(104px + var(--safe-top)) 16px 24px calc(16px + var(--safe-left));
+    background: var(--surface); border-right: 2px solid var(--line);
+  }
+  .subnav .tabs { flex-direction: column; align-items: stretch; gap: 8px; padding: 0; max-width: none; overflow: visible; }
+  .subnav .tabs button { height: 48px; width: 100%; justify-content: flex-start; padding: 0 16px; font-size: 0.85rem; }
+  .subnav .tabs button::before { width: 14px; height: 14px; border-radius: 4px; }
+  .topbar .brand {
+    position: fixed; z-index: 31; top: calc(24px + var(--safe-top)); left: calc(16px + var(--safe-left)); width: calc(var(--rail) - 32px);
+  }
+  .topbar, .topbar.tb-hidden { position: relative; transform: none; will-change: auto; justify-content: flex-end; min-height: 76px; }
+  .topbar::before { display: none; }
+  .topbar, .container { max-width: 1120px; }
+}
+
+/* ------------------------------------------------------------------ Navigation unten (Handy): fünf Tasten */
+@media (max-width: 720px) {
+  :root { --bn-h: 68px; --bn-gap: 12px; }
+  .bottom-nav, :root[data-glass='1'] .bottom-nav {
+    gap: 4px; padding: 6px; border-radius: 22px;
+    background: var(--surface);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    border: 2px solid var(--line-key);
+    box-shadow: 0 4px 0 var(--hard), 0 20px 40px -16px rgba(0, 0, 0, 0.6);
+  }
+  .bottom-nav button { border-radius: 14px; font-weight: 700; font-size: 0.62rem; padding: 0; letter-spacing: -0.01em; color: var(--text-3); border: 2px solid transparent; transition: transform 0.12s, background 0.15s, color 0.15s; }
+  .bottom-nav button::before { display: none; }
+  .bottom-nav svg { stroke-width: 2.2; }
+  .bottom-nav button[data-bn='start'] { --dot: var(--c-start); }
+  .bottom-nav button[data-bn='stats'] { --dot: var(--c-stats); }
+  .bottom-nav button[data-bn='history'] { --dot: var(--c-history); }
+  .bottom-nav button[data-bn='collection'] { --dot: var(--c-collection); }
+  .bottom-nav button[data-bn='friends'] { --dot: var(--c-friends); }
+  .bottom-nav button.on { background: var(--dot); color: var(--on-area); border-color: var(--line-key); }
+  .bottom-nav button.on svg { stroke: currentColor; transform: none; }
+  .bottom-nav button:active { transform: scale(0.94); }
+}
+
+/* ------------------------------------------------------------------ Kennzahlen */
+.kpis, .insights { gap: 12px; }
+.kpi { border-radius: 16px; padding: 16px; gap: 4px; }
+.kpi-value { font-family: var(--display); font-weight: 700; letter-spacing: -0.04em; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.05; }
+.kpi-sub { font-size: 0.8rem; }
+/* Die wichtigste Zahl: ein Farbblock in der Rubrik-Farbe */
+.kpi-hero, :root[data-theme='light'] .kpi-hero {
+  background: var(--area) !important; border-color: var(--line-key) !important; color: var(--on-area);
+  box-shadow: 0 4px 0 var(--hard) !important;
+}
+.kpi-hero .kpi-label, .kpi-hero .kpi-sub, .kpi-hero .kpi-sub *, .kpi-hero .muted { color: var(--on-area) !important; opacity: 0.85; }
+.kpi-hero .kpi-value, :root[data-theme='light'] .kpi-hero .kpi-value { color: var(--on-area) !important; font-weight: 800; font-size: clamp(2.6rem, 8vw, 3.75rem); }
+.kpi-hero .sparkline { filter: grayscale(1) brightness(0.2); opacity: 0.6; }
+.insight { border-radius: 16px !important; }
+.insight-icon { border-radius: var(--r-chip) !important; background: var(--area) !important; color: var(--on-area) !important; border: 2px solid var(--line-key); }
+.insight-value { font-weight: 700; }
+
+/* ------------------------------------------------------------------ Cover & Bilder: Sticker mit Kontur */
+.cover { border-radius: var(--r-cover); border: 2px solid var(--line-key); box-shadow: 2px 2px 0 var(--hard); }
+.cover.round { border-radius: 50%; }
+.podium-item .pimg { border: 3px solid var(--line-key); box-shadow: 0 4px 0 var(--hard) !important; }
+.podium-item.p1 .pimg { outline: 4px solid var(--area); outline-offset: 2px; }
+.podium-step { border-radius: 10px 10px 0 0 !important; border: 2px solid var(--line-key) !important; }
+.podium-item.p1 .podium-step { background: var(--area) !important; color: var(--on-area) !important; }
+
+/* ------------------------------------------------------------------ Ranglisten */
+.rb { border-radius: var(--r-key); padding: 8px; margin: 0 -8px; }
+.rb:hover { background: var(--surface-2); }
+.rb .num { font-family: var(--display); font-size: 0.85rem; font-weight: 700; color: var(--text-3); }
+.rb-title { font-weight: 700; font-size: 0.92rem; }
+.rb-bar { height: 8px; border-radius: 4px; background: var(--surface-3); margin-top: 8px; }
+.rb-bar span { border-radius: 4px; background: var(--area) !important; }
+.rb:not(:first-child) .rb-bar span { background: color-mix(in srgb, var(--area) 50%, transparent) !important; }
+.rb-val { font-family: var(--display); font-weight: 600; font-size: 0.78rem; }
+.rank-change.up { color: var(--up); } .rank-change.down { color: var(--down); } .rank-change.new { color: var(--area-ink); }
+:root:not([data-theme='light']) .rank-change.new { color: var(--area); }
+
+/* ------------------------------------------------------------------ Rückblick-Hinweise */
+.wrapped-promo, .wr-entry {
+  border-radius: var(--r-panel) !important; border: 2px solid var(--line-key);
+  background: var(--c-history) !important; color: var(--on-area) !important;
+  box-shadow: 0 4px 0 var(--hard) !important;
+}
+.wrapped-promo *, .wr-entry * { color: var(--on-area) !important; }
+.wrapped-promo strong, .wr-entry strong { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; }
+.wrapped-promo .btn-primary { background: var(--ink) !important; color: #fff !important; }
+.wrapped-promo .btn-primary * { color: #fff !important; }
+.wr-entry::after { display: none; }
+
+/* ------------------------------------------------------------------ Login */
+.login-body { background-color: var(--bg); }
+.login-card {
+  border-radius: 28px !important; background: var(--surface) !important; border: 2px solid var(--line-key) !important;
+  box-shadow: 0 8px 0 var(--hard) !important; padding-top: 0 !important; overflow: hidden;
+}
+.sw-hero { display: block; margin: 0 -28px 24px; }
+.sw-hero img { width: 100%; height: auto; display: block; border-bottom: 2px solid var(--line-key); }
+.login-logo { display: none; }
+.login-card h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.04em; }
+.login-form .btn { height: 48px; border-radius: var(--r-key); font-size: 0.95rem; }
+.login-lang { gap: 6px; }
+.login-lang button { border-radius: var(--r-chip) !important; background: var(--surface) !important; padding: 0 8px; min-width: 0; }
+.sw-wave-line { display: none; }
+
+/* Verbinden-Seite */
+.connect-logo { border-radius: 20px; border: 2px solid var(--line-key); box-shadow: 0 4px 0 var(--hard); }
+
+/* ------------------------------------------------------------------ Laufband & Kleinkram */
+.load-bar.on i { background: var(--area) !important; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 8px; border: 2px solid var(--bg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .subtab, .segmented button, .bottom-nav button { transition: none; }
+}
+
+/* Tag: Text in Rubrik-Farbe wird zur dunklen Variante (Kontrast), aus styles.css abgeleitet */
+:root[data-theme='light'] .auth-switch button,
+:root[data-theme='light'] .bottom-nav button.on,
+:root[data-theme='light'] .consent a,
+:root[data-theme='light'] .covers-busy,
+:root[data-theme='light'] .ct-date,
+:root[data-theme='light'] .daily-box.right .sotd-status,
+:root[data-theme='light'] .detail-kind,
+:root[data-theme='light'] .donut-center b,
+:root[data-theme='light'] .import-log .ok,
+:root[data-theme='light'] .insight-icon,
+:root[data-theme='light'] .kpi-hero .kpi-value,
+:root[data-theme='light'] .legal-card a,
+:root[data-theme='light'] .link-btn,
+:root[data-theme='light'] .news-go,
+:root[data-theme='light'] .news-kicker,
+:root[data-theme='light'] .np-go,
+:root[data-theme='light'] .np-label,
+:root[data-theme='light'] .otd-play,
+:root[data-theme='light'] .quiz-opt.is-right::after,
+:root[data-theme='light'] .repeat,
+:root[data-theme='light'] .sel-menu button[aria-selected='true'],
+:root[data-theme='light'] .set-done,
+:root[data-theme='light'] .si-owned,
+:root[data-theme='light'] .sold-stamp,
+:root[data-theme='light'] .stu-recap .ok em,
+:root[data-theme='light'] .tag-admin,
+:root[data-theme='light'] .tour-when,
+:root[data-theme='light'] .wm-tip a:hover { color: var(--area-ink); }
+
+/* ==================================================================================== Szenen im Mixtape-Stil
+   Plattenschrank, CD-Regal und Plattenladen: flache Flächen, Tinten-Konturen, Kassetten-Farben statt Holz. */
+:root { --scene-wall: #2c2250; --scene-wall-2: #342a5e; --scene-floor-a: #3a2e66; --scene-floor-b: #241b42; }
+:root[data-theme='light'] { --scene-wall: #ddd3f5; --scene-wall-2: #d2c6ef; --scene-floor-a: #c9bcec; --scene-floor-b: #efeafb; }
+
+/* Plattenschrank → Wandregal aus farbigen Brettern */
+.cabinet { filter: none !important; }
+.cab-crown, .cab-plinth {
+  background: var(--ink) !important; box-shadow: none !important; border-radius: 10px !important; height: 14px !important; margin: 0 !important;
+}
+.cab-crown { border-bottom: 4px solid var(--c-collection); }
+.cab-plinth span { background: var(--ink) !important; }
+.cab-body { background: var(--ink) !important; box-shadow: none !important; padding: 0 6px !important; }
+.cabinet-inner {
+  background:
+    repeating-linear-gradient(180deg, transparent 0, transparent calc(var(--row) - 10px), var(--c-collection) calc(var(--row) - 10px), var(--c-collection) calc(var(--row) - 4px), var(--ink) calc(var(--row) - 4px), var(--ink) var(--row)),
+    radial-gradient(var(--grille) 1.2px, transparent 1.6px) 0 0 / 12px 12px,
+    var(--scene-wall) !important;
+  box-shadow: none !important; border-radius: 6px !important;
+}
+.cab-item::after { background: radial-gradient(closest-side, rgba(0, 0, 0, 0.35), transparent) !important; }
+.cabinet-empty, .cabinet-empty small { color: var(--text-2) !important; }
+.web { color: var(--text-3) !important; filter: none !important; opacity: 0.6; }
+
+/* CD-Regal → Tinten-Rahmen mit himmelblauer Leiste */
+.cdrack { filter: none !important; }
+.cdrack-top, .cdrack-base { background: var(--ink) !important; box-shadow: none !important; }
+.cdrack-top { border-bottom: 4px solid var(--c-friends); }
+.cdrack-led { display: none; }
+.cdrack-body { background: var(--ink) !important; box-shadow: none !important; }
+.cdrack-inner { background: radial-gradient(var(--grille) 1.2px, transparent 1.6px) 0 0 / 12px 12px, var(--scene-wall) !important; box-shadow: none !important; }
+
+/* Plattenladen */
+.store-room { background: var(--scene-wall) !important; border: 2px solid var(--line-key); }
+.sr-wall {
+  background:
+    linear-gradient(var(--ink), var(--ink)) bottom / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, var(--scene-wall) 0 40px, var(--scene-wall-2) 40px 80px) !important;
+}
+.sr-wall::after { background: var(--c-collection) !important; box-shadow: 0 4px 0 var(--ink) !important; height: 10px !important; }
+.sr-neon, .sd-sign {
+  font-family: var(--display); color: var(--on-area) !important; text-shadow: none !important; animation: none !important;
+  background: var(--c-start); padding: 6px 14px; border-radius: 10px; border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink) !important;
+}
+.sr-shelf { background: linear-gradient(var(--ink), var(--ink)) bottom / 100% 6px no-repeat, linear-gradient(var(--ink), var(--ink)) 0 50% / 100% 5px no-repeat !important; }
+.sr-shelf i { background: var(--sp, var(--c-stats)) !important; box-shadow: inset 0 0 0 1.5px var(--ink) !important; border-radius: 2px !important; }
+.sr-shelf i:nth-child(5n+1) { --sp: var(--c-start); } .sr-shelf i:nth-child(5n+2) { --sp: var(--c-history); }
+.sr-shelf i:nth-child(5n+3) { --sp: var(--c-stats); } .sr-shelf i:nth-child(5n+4) { --sp: var(--c-collection); } .sr-shelf i:nth-child(5n) { --sp: var(--c-friends); }
+.sr-studio-door { background: var(--c-profile) !important; box-shadow: 0 0 0 4px var(--ink) !important; }
+.sr-window { background: var(--c-friends) !important; box-shadow: inset 0 0 0 3px var(--ink) !important; }
+.sr-floor { background: repeating-conic-gradient(var(--scene-floor-a) 0 25%, var(--scene-floor-b) 0 50%) 0 0 / 60px 60px !important; filter: none !important; box-shadow: none !important; }
+.sr-light { background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(11, 7, 22, 0.35)) !important; }
+.sr-top { background: var(--c-start) !important; box-shadow: 0 0 0 3px var(--ink), 0 10px 0 var(--ink) !important; }
+.sr-table.cds .sr-top { background: var(--c-friends) !important; }
+.sr-legs::before, .sr-legs::after { background: var(--ink) !important; }
+.sr-table .sr-label, .sr-studio .sr-label {
+  background: var(--surface) !important; color: var(--text) !important; border: 2px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink) !important; border-radius: 10px !important; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.sd-frame { border-color: var(--ink) !important; box-shadow: 0 0 0 4px var(--c-start), 0 0 0 220vmax var(--scene-wall) !important; }
+.sd-panel { background: var(--c-history) !important; border-color: var(--ink) !important; }
+.sd-glass { background: var(--c-friends) !important; box-shadow: inset 0 0 0 3px var(--ink) !important; }
+
+/* Chips in der Sammlung, Filter & Seltenheit */
+.chip-btn {
+  height: 34px; padding: 0 14px; border-radius: var(--r-chip) !important; border: 2px solid var(--line-key) !important;
+  background: var(--surface) !important; color: var(--text-2); font-weight: 700; box-shadow: 0 var(--press) 0 var(--hard);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+.chip-btn[aria-pressed='true'] { background: var(--area) !important; color: var(--on-area) !important; transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard); }
+.chips { gap: 8px; padding-bottom: var(--press); }
+.rarity-badge { border: 1.5px solid var(--ink); border-radius: 6px !important; }
+
+/* ------------------------------------------------------------------ Rückblick-Plakat */
+.card.wrapped-hero, :root[data-theme='light'] .card.wrapped-hero {
+  background: var(--c-history) !important; color: var(--on-area) !important; border-color: var(--line-key) !important;
+  box-shadow: 0 6px 0 var(--hard) !important; overflow: hidden;
+}
+.wrapped-hero h2, .wrapped-hero p, .wrapped-hero .wh-kicker { color: var(--on-area) !important; }
+.wrapped-hero h2 { font-weight: 800; letter-spacing: -0.04em; }
+.wh-art span { filter: none !important; opacity: 1 !important; border: 3px solid var(--ink); background: none !important; }
+.wh-art span:nth-child(1) { background: var(--c-start) !important; }
+.wh-art span:nth-child(2) { background: var(--c-stats) !important; border-radius: 28px !important; transform: rotate(12deg); }
+.wh-art span:nth-child(3) { background: var(--c-friends) !important; width: 56px !important; height: 56px !important; }
+@media (max-width: 640px) {
+  .wh-art span:nth-child(3) { display: none; }
+  .wh-art span:nth-child(1) { width: 120px !important; height: 120px !important; right: -50px !important; top: -50px !important; }
+  .wh-art span:nth-child(2) { width: 90px !important; height: 90px !important; right: -24px !important; left: auto !important; bottom: -30px !important; }
+}
+.wrapped-hero .btn-primary { background: var(--ink) !important; color: #fff !important; }
+.wrapped-hero .chip-btn { background: #fff !important; color: var(--ink) !important; }
+.wrapped-hero .chip-btn[aria-pressed='true'] { background: var(--ink) !important; color: #fff !important; }
+
+/* Kennzahl-Block: Zahl passt immer in die Kachel (Größe folgt der Kachelbreite) */
+.kpi-hero { container-type: inline-size; }
+.kpi-hero .kpi-value, :root[data-theme='light'] .kpi-hero .kpi-value { white-space: nowrap; font-size: min(3.6rem, 17cqi); }
+.insight { border: 2px solid var(--line) !important; background: var(--surface) !important; }
+:root[data-theme='light'] .kpi:not(.kpi-hero), :root[data-theme='light'] .insight { box-shadow: 3px 3px 0 var(--hard); }
+
+/* ==================================================================================== Interaktion
+   Metapher: Kassettendeck. Jede Taste hat dieselben Zustände – und sie bedeuten überall dasselbe:
+   ┌──────────────┬───────────────────────────────────────────────────────────────┐
+   │ Ruhe         │ steht hoch, harter Schatten (= „ich bin drückbar“)            │
+   │ Hover        │ hebt sich 1 px, Schatten wächst (nur Zeigegeräte)              │
+   │ Fokus        │ 3-px-Ring in Rubrik-Farbe, 3 px Abstand (Tastatur)             │
+   │ Gedrückt     │ fährt ganz runter, Schatten weg (Rückmeldung < 100 ms)         │
+   │ Ausgewählt   │ bleibt unten eingerastet + Rubrik-Farbe (wie eine Deck-Taste)  │
+   │ Deaktiviert  │ flach, 45 % Deckkraft, kein Hub, kein Zeiger                   │
+   │ Lädt         │ eingerastet, Streifen laufen durch, nicht erneut auslösbar     │
+   └──────────────┴───────────────────────────────────────────────────────────────┘
+   Bewegungs-Tokens: Druck 90 ms, Zustand 160 ms, Rubrik-Farbe 320 ms. „Bewegung reduzieren“ schaltet alles ab. */
+:root { --t-press: 90ms; --t-state: 160ms; --t-area: 320ms; --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Rubrik-Farbe blendet beim Wechsel weich über statt zu springen */
+@property --area { syntax: '<color>'; inherits: true; initial-value: #fcd34d; }
+:root { transition: --area var(--t-area) var(--ease-out); }
+
+.btn, .subtab, .chip-btn, .segmented button, .gsearch-btn, .profile-btn, .login-lang button, .tabs button {
+  transition: transform var(--t-press) var(--ease-out), box-shadow var(--t-press) var(--ease-out),
+              background-color var(--t-state) ease, color var(--t-state) ease, filter var(--t-state) ease;
+}
+
+/* Hover: nur mit Maus/Trackpad, sonst „klebt“ der Zustand auf Touch-Geräten */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):not(.is-busy):hover, .chip-btn:not([aria-pressed='true']):hover, .subtab:not([aria-selected='true']):hover,
+  .segmented button:not([aria-selected='true']):hover, .gsearch-btn:hover, .profile-btn:hover {
+    transform: translateY(-1px); box-shadow: 0 calc(var(--press) + 1px) 0 var(--hard);
+  }
+  .tabs button:not([aria-selected='true']):hover { background: var(--surface-2); }
+}
+
+/* Gedrückt – überall gleich */
+.btn:not(:disabled):active, .chip-btn:active, .subtab:active, .segmented button:active, .gsearch-btn:active, .profile-btn:active, .tabs button:active {
+  transform: translateY(var(--press)) !important; box-shadow: 0 0 0 var(--hard) !important;
+}
+
+/* Ausgewählt = eingerastet (auch Bereichs-Tabs) */
+.tabs button[aria-selected='true'] { transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard) !important; }
+
+/* Fokus – überall sichtbar, auch an Chips und Tabs */
+.chip-btn:focus-visible, .tabs button:focus-visible, .rb:focus-visible, .cab-item:focus-visible, a:focus-visible {
+  outline: 3px solid var(--area); outline-offset: 3px; border-radius: var(--r-key);
+}
+
+/* Deaktiviert */
+.btn:disabled, .btn[aria-disabled='true'], .chip-btn:disabled, .subtab:disabled, .segmented button:disabled {
+  opacity: 0.45; box-shadow: none !important; transform: none !important; cursor: not-allowed; filter: saturate(0.4);
+}
+
+/* Lädt: Taste bleibt eingerastet, Streifen zeigen Arbeit, erneutes Auslösen ist gesperrt */
+.btn.is-busy {
+  pointer-events: none; transform: translateY(var(--press)); box-shadow: 0 0 0 var(--hard) !important;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 8px, rgba(0, 0, 0, 0.12) 8px 16px);
+  background-size: 23px 23px; animation: sw-busy 0.6s linear infinite;
+}
+@keyframes sw-busy { to { background-position: 23px 0; } }
+
+/* Skeletons im Punktraster-Ton, Schimmer in Rubrik-Farbe */
+.sk {
+  background: linear-gradient(90deg, var(--surface-2) 25%, color-mix(in srgb, var(--area) 22%, var(--surface-2)) 37%, var(--surface-2) 63%);
+  background-size: 400% 100%; border-radius: 8px;
+}
+
+/* Leerzustände: kleines Kassetten-Zeichen in Rubrik-Farbe statt nur grauem Text */
+.empty::before {
+  content: ''; display: block; width: 44px; height: 30px; margin: 0 auto 10px; border-radius: 6px;
+  background:
+    radial-gradient(circle at 30% 45%, var(--ink) 0 4px, transparent 4.5px),
+    radial-gradient(circle at 70% 45%, var(--ink) 0 4px, transparent 4.5px),
+    var(--area);
+  border: 2px solid var(--line-key); box-shadow: 0 3px 0 var(--hard);
+}
+.empty { color: var(--text-2); }
+
+/* Touch: Ziele mindestens 44 px hoch (Apple HIG), auch wenn sie kleiner aussehen */
+@media (pointer: coarse) {
+  .chip-btn, .subtab, .segmented button { min-height: 40px; }
+  .btn-xs { position: relative; }
+  .btn-xs::after, .chip-btn::after { content: ''; position: absolute; inset: -6px -2px; }
+  .chip-btn { position: relative; }
+}
+
+/* Toast: kommt wie eine Taste von unten hoch */
+.toast { animation: sw-toast 220ms var(--ease-out); }
+@keyframes sw-toast { from { opacity: 0; transform: translate(-50%, 14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { transition: none; }
+  .btn.is-busy { animation: none; }
+  .toast { animation: none; }
+}

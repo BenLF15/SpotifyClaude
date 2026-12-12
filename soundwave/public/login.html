@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b1433" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="manifest" href="/assets/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SoundWave" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32" />
+  <title>SoundWave</title>
+  <script src="/assets/theme.js?v=sw4"></script>
+  <script src="/assets/i18n.js?v=sw4"></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=sw4" />
+  <link rel="stylesheet" href="/assets/soundwave.css?v=sw4" />
+</head>
+<body class="login-body">
+  <div class="aurora" aria-hidden="true"></div>
+  <main class="login-card">
+    <div class="sw-hero" aria-hidden="true"><img src="/assets/sw-hero.svg?v=sw4" alt="" width="400" height="280" /></div>
+    <img src="/assets/logo-animated.svg" alt="" class="login-logo" width="84" height="84" />
+    <h1>SoundWave</h1>
+    <span class="sw-wave-line" aria-hidden="true"></span>
+    <p class="muted" data-i18n="login.tagline"></p>
+
+    <!-- Schritt 1: Auswahl -->
+    <div class="auth-choice" id="auth-choice">
+      <button type="button" class="btn btn-primary auth-choice-btn" data-mode="login" data-i18n="login.login"></button>
+      <button type="button" class="btn btn-ghost auth-choice-btn" data-mode="register" id="choice-register" data-i18n="login.register"></button>
+    </div>
+
+    <!-- Schritt 2: Benutzername + Passwort -->
+    <form class="login-form" id="auth-form" novalidate hidden>
+      <div class="auth-form-head">
+        <button type="button" class="auth-back" id="auth-back" data-i18n-attr="aria-label:login.back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <h2 id="auth-title"></h2>
+      </div>
+      <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required
+             data-i18n-attr="placeholder:account.username;aria-label:account.username" />
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required
+             data-i18n-attr="placeholder:login.password;aria-label:login.password" />
+      <div id="register-extra" hidden>
+        <input id="password2" name="password2" type="password" autocomplete="new-password" maxlength="200"
+               data-i18n-attr="placeholder:login.password2;aria-label:login.password2" />
+        <p class="login-hint" data-i18n="login.hint"></p>
+        <label class="consent"><input type="checkbox" id="privacy-consent" /><span data-i18n-html="login.consent"></span></label>
+      </div>
+      <button type="submit" class="btn btn-primary" id="submit-btn"></button>
+      <p class="auth-switch" id="auth-switch"></p>
+    </form>
+    <p id="error" class="login-error" role="alert" hidden></p>
+
+    <div class="login-lang" id="login-lang" role="radiogroup" data-i18n-attr="aria-label:settings.language"></div>
+    <p class="login-legal"><a href="/datenschutz" data-i18n="legal.privacy"></a></p>
+  </main>
+  <script src="/assets/login.js?v=sw4"></script>
+</body>
+</html>

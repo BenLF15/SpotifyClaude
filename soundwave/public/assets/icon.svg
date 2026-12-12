@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- SoundWave: Wellenform aus sieben Balken auf Tinten-Violett -->
+  <rect width="64" height="64" rx="15" fill="#1b1433"/>
+  <rect x="9.98" y="25.12" width="4.82" height="13.76" rx="2.41" fill="#38bdf8" stroke="#0b0716" stroke-width="0.95"/>
+  <rect x="16.52" y="19.96" width="4.82" height="24.08" rx="2.41" fill="#34d399" stroke="#0b0716" stroke-width="0.95"/>
+  <rect x="23.06" y="15.66" width="4.82" height="32.68" rx="2.41" fill="#a78bfa" stroke="#0b0716" stroke-width="0.95"/>
+  <rect x="29.59" y="12.22" width="4.82" height="39.56" rx="2.41" fill="#fcd34d" stroke="#0b0716" stroke-width="0.95"/>
+  <rect x="36.13" y="15.66" width="4.82" height="32.68" rx="2.41" fill="#fb7185" stroke="#0b0716" stroke-width="0.95"/>
+  <rect x="42.66" y="19.96" width="4.82" height="24.08" rx="2.41" fill="#34d399" stroke="#0b0716" stroke-width="0.95"/>
+  <rect x="49.20" y="25.12" width="4.82" height="13.76" rx="2.41" fill="#38bdf8" stroke="#0b0716" stroke-width="0.95"/>
+</svg>
