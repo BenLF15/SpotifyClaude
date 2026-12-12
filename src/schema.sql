@@ -358,3 +358,12 @@ DROP TABLE IF EXISTS widget_tokens;
 -- Musik-Weltkarte: Herkunftsland je Künstler (ISO-3166-Code aus MusicBrainz); country_at = wann geprüft
 ALTER TABLE artist_genres ADD COLUMN IF NOT EXISTS country text;
 ALTER TABLE artist_genres ADD COLUMN IF NOT EXISTS country_at timestamptz;
+
+-- Tagesfrage: einmal am Tag gebaut und gespeichert (Musikwissen-Fragen nutzen externe Daten, die sich ändern können)
+CREATE TABLE IF NOT EXISTS daily_quiz (
+  account_id bigint NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  day        date NOT NULL,
+  quiz       jsonb NOT NULL,
+  PRIMARY KEY (account_id, day)
+);
+DELETE FROM daily_quiz WHERE day < current_date - 7;

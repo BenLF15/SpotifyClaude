@@ -140,6 +140,13 @@ export async function lookupArtist(name) {
   return { mbid: best.id, tags: (best.tags || []).map((t) => ({ name: t.name, count: t.count })), country: countryOf(best) };
 }
 
+/** Tagesfrage: Art (Person/Gruppe) und Geburts- bzw. Gründungsjahr eines Künstlers. */
+export async function artistLifeSpan(mbid) {
+  const a = await mbFetch(`${MB}/artist/${encodeURIComponent(mbid)}?fmt=json`);
+  const year = Number(String(a?.['life-span']?.begin || '').slice(0, 4));
+  return { type: a?.type || null, year: year >= 1000 && year <= 2100 ? year : null };
+}
+
 // ---------------------------------------------------------------- Hintergrund-Job
 
 /** Klassifiziert noch unbekannte Künstler (meistgehörte zuerst). */

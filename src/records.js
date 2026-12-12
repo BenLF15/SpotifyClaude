@@ -5,6 +5,8 @@
 // - Noten-Gutschriften stehen in note_ledger; einmalige Belohnungen haben einen eindeutigen Schlüssel (idempotent).
 import { attachFame } from './fame.js';
 import { refreshCollectionImages } from './covers.js';
+import { getJSON } from './apiclient.js';
+import { artistLifeSpan } from './genres.js';
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import { query, withTransaction } from './db.js';
@@ -531,8 +533,217 @@ async function songOfTheDay(account) {
   };
 }
 
-/** Tagesfrage aus den eigenen Daten (nur Daten bis gestern → stabil über den Tag). */
+// Musikwissen-Fragen zu den Künstlern, Songs und Genres, die der Nutzer hört (deutlich schwerer als die eigenen Hördaten)
+const QUIZ_NEIGHBOURS = [
+  ['US', 'CA', 'GB', 'AU', 'IE', 'NZ'], ['DE', 'AT', 'CH', 'NL', 'BE', 'LU'], ['SE', 'NO', 'DK', 'FI', 'IS'],
+  ['FR', 'BE', 'CH', 'CA'], ['ES', 'MX', 'AR', 'CO', 'PR', 'CL'], ['KR', 'JP', 'CN', 'TW'], ['IT', 'ES', 'PT', 'FR'],
+  ['BR', 'PT', 'AR'], ['JM', 'TT', 'BB', 'BS'], ['NG', 'GH', 'ZA', 'KE'], ['PL', 'CZ', 'RU', 'UA'],
+];
+const QUIZ_COMMON_COUNTRIES = ['US', 'GB', 'DE', 'SE', 'CA', 'AU', 'FR', 'NL', 'NO', 'IE'];
+const REISSUE = /remaster|deluxe|edition|anniversary|expanded|collection|greatest|best of|hits|live|anthology|essentials|re-?issue/i;
+const qNorm = (s) => String(s || '').toLowerCase().replace(/\s*[([].*?[)\]]\s*/g, ' ').replace(/\s+-\s+.*$/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const noFeat = (s) => String(s || '').replace(/\s*[([](?:feat|ft|featuring|with|mit)\.?\s[^)\]]*[)\]]/gi, '').replace(/\s+-\s+(?:feat|ft)\.?\s.*$/i, '').trim();
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+export function knowledgeMakers({ uid, tz, today, yesterday, seed, shuffle }) {
+  const yearAgo = dayShift(today, -365);
+  const order = (arr, tag) => [...arr].sort((a, b) => seed(`${tag}#${a.key || a.id || a.name}`) - seed(`${tag}#${b.key || b.id || b.name}`));
+  const yearOpts = (y, tag) => {
+    const offs = [-4, -3, -2, -1, 1, 2, 3, 4].filter((o) => y + o <= Number(today.slice(0, 4)));
+    const picked = offs.sort((a, b) => seed(`${tag}#${a}`) - seed(`${tag}#${b}`)).slice(0, 2);
+    return shuffle([y, ...picked.map((o) => y + o)].map((v, i) => ({ label: String(v), correct: i === 0 })));
+  };
+  let poolCache = null;
+  const pool = async () => (poolCache ||= (await query(
+    `SELECT min(t.artist_names[1]) AS name, lower(t.artist_names[1]) AS key, sum(pl.ms_played) AS ms,
+            min(g.main_genre) AS genre, min(g.country) AS country, min(g.mbid) AS mbid
+       FROM plays pl JOIN tracks t ON t.id = pl.track_id
+       LEFT JOIN artist_genres g ON g.name_key = lower(t.artist_names[1])
+      WHERE pl.user_id = $1 AND (pl.played_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date AND t.artist_names[1] IS NOT NULL
+      GROUP BY lower(t.artist_names[1]) ORDER BY ms DESC LIMIT 60`,
+    [uid, tz, yearAgo, yesterday],
+  )).rows);
+  // Ähnliche Künstler (gleiches Hauptgenre) als falsche Antworten – das macht die Fragen schwer
+  const similar = async (artist, n, exclude = []) => {
+    const ex = new Set([artist.key, ...exclude.map((x) => String(x).toLowerCase())]);
+    const all = (await pool()).filter((a) => !ex.has(a.key));
+    const same = order(all.filter((a) => artist.genre && a.genre === artist.genre), `sim${artist.key}`);
+    const rest = order(all.filter((a) => !same.includes(a)), `sim2${artist.key}`);
+    return [...same, ...rest].slice(0, n);
+  };
+  const myTracks = async (minPlays = 1, limit = 300) => (await query(
+    `SELECT t.id, t.name, t.artist_names AS artists, t.album_name AS album, t.album_image AS image, t.release_year AS year, count(*) AS n
+       FROM plays pl JOIN tracks t ON t.id = pl.track_id
+      WHERE pl.user_id = $1 AND (pl.played_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
+      GROUP BY t.id HAVING count(*) >= $5 ORDER BY n DESC, t.id LIMIT $6`,
+    [uid, tz, yearAgo, yesterday, minPlays, limit],
+  )).rows;
+
+  const releaseYear = async () => {
+    const { rows } = await query(
+      `SELECT min(t.album_name) AS album, min(t.artist_names[1]) AS artist, min(t.release_year) AS y,
+              max(t.release_year) AS y2, min(t.album_image) AS image, count(*) AS n
+         FROM plays pl JOIN tracks t ON t.id = pl.track_id
+        WHERE pl.user_id = $1 AND (pl.played_at AT TIME ZONE $2)::date BETWEEN $3::date AND $4::date
+          AND t.release_year IS NOT NULL AND t.album_name <> '' AND t.artist_names[1] IS NOT NULL
+        GROUP BY lower(t.artist_names[1]), lower(t.album_name) HAVING count(*) >= 2 ORDER BY n DESC LIMIT 60`,
+      [uid, tz, yearAgo, yesterday],
+    );
+    const c = order(rows.filter((r) => r.y === r.y2 && !REISSUE.test(r.album)), 'ry')[0];
+    if (!c) return null;
+    return { type: 'releaseYear', vars: { album: c.album, artist: c.artist }, options: yearOpts(c.y, 'ry') };
+  };
+
+  const albumOf = async () => {
+    const tracks = (await myTracks(2)).filter((x) => x.album && qNorm(x.album) !== qNorm(x.name) && !REISSUE.test(x.album));
+    if (!tracks.length) return null;
+    const keys = [...new Set(tracks.map((x) => x.artists[0]?.toLowerCase()).filter(Boolean))];
+    const { rows } = await query(
+      `SELECT lower(artist_names[1]) AS k, array_agg(DISTINCT album_name) AS albums FROM tracks
+        WHERE lower(artist_names[1]) = ANY($1) AND album_name <> '' GROUP BY 1`, [keys],
+    );
+    const albums = new Map(rows.map((r) => [r.k, r.albums]));
+    for (const x of order(tracks, 'ao').slice(0, 40)) {
+      const others = (albums.get(x.artists[0].toLowerCase()) || [])
+        .filter((a) => qNorm(a) !== qNorm(x.album) && qNorm(a) !== qNorm(x.name) && !REISSUE.test(a));
+      const uniq = [...new Map(others.map((a) => [qNorm(a), a])).values()];
+      if (uniq.length < 2) continue;
+      const wrong = uniq.sort((a, b) => seed(`ao#${a}`) - seed(`ao#${b}`)).slice(0, 2);
+      return { type: 'albumOf', vars: { song: x.name, artist: x.artists[0] },
+        options: shuffle([{ label: x.album, correct: true }, ...wrong.map((a) => ({ label: a, correct: false }))]) };
+    }
+    return null;
+  };
+
+  const feat = async () => {
+    const tracks = (await myTracks(1)).filter((x) => x.artists.length >= 2);
+    const p = await pool();
+    for (const x of order(tracks, 'ft').slice(0, 20)) {
+      const main = p.find((a) => a.key === x.artists[0].toLowerCase()) || { key: x.artists[0].toLowerCase(), genre: null };
+      const wrong = await similar(main, 2, x.artists);
+      if (wrong.length < 2) return null;
+      return { type: 'featWith', vars: { song: noFeat(x.name), artist: x.artists[0] },
+        options: shuffle([{ label: x.artists[1], correct: true }, ...wrong.map((a) => ({ label: a.name, correct: false }))]) };
+    }
+    return null;
+  };
+
+  const notBy = async () => {
+    const tracks = await myTracks(1, 600);
+    const by = new Map();
+    for (const x of tracks) {
+      const k = x.artists[0]?.toLowerCase();
+      if (!k || x.artists.length > 1) continue;
+      if (!by.has(k)) by.set(k, []);
+      if (!by.get(k).some((y) => qNorm(y.name) === qNorm(x.name))) by.get(k).push(x);
+    }
+    const p = await pool();
+    for (const a of order(p.filter((a) => (by.get(a.key) || []).length >= 3), 'nb')) {
+      const own = order(by.get(a.key), `nb${a.key}`).slice(0, 2);
+      for (const o of await similar(a, 6)) {
+        const cand = (by.get(o.key) || []).filter((x) => !own.some((y) => qNorm(y.name) === qNorm(x.name)));
+        if (!cand.length) continue;
+        const odd = order(cand, `nbo${o.key}`)[0];
+        return { type: 'notBy', vars: { artist: a.name },
+          options: shuffle([{ label: noFeat(odd.name), correct: true }, ...own.map((x) => ({ label: noFeat(x.name), correct: false }))]) };
+      }
+    }
+    return null;
+  };
+
+  const country = async () => {
+    const p = await pool();
+    const c = order(p.slice(2).filter((a) => a.country), 'co')[0] || order(p.filter((a) => a.country), 'co')[0];
+    if (!c) return null;
+    const group = QUIZ_NEIGHBOURS.find((g) => g.includes(c.country)) || [];
+    const mine = [...new Set(p.map((a) => a.country).filter(Boolean))];
+    const cands = [...order(group.map((x) => ({ key: x })), 'cog'), ...order(mine.map((x) => ({ key: x })), 'com'), ...QUIZ_COMMON_COUNTRIES.map((x) => ({ key: x }))]
+      .map((x) => x.key).filter((x, i, arr) => x !== c.country && arr.indexOf(x) === i).slice(0, 2);
+    if (cands.length < 2) return null;
+    return { type: 'countryOf', vars: { artist: c.name },
+      options: shuffle([{ label: c.country, unit: 'country', correct: true }, ...cands.map((x) => ({ label: x, unit: 'country', correct: false }))]) };
+  };
+
+  const begin = async () => {
+    const p = (await pool()).filter((a) => a.mbid);
+    for (const a of order(p, 'by').slice(0, 2)) {
+      const life = await artistLifeSpan(a.mbid);
+      if (!life.year) continue;
+      const type = life.type === 'Person' ? 'bornYear' : ['Group', 'Orchestra', 'Choir'].includes(life.type) ? 'foundedYear' : null;
+      if (!type) continue;
+      return { type, vars: { artist: a.name }, options: yearOpts(life.year, `by${a.key}`) };
+    }
+    return null;
+  };
+
+  const deezerArtist = async (name) => {
+    const d = await getJSON(`https://api.deezer.com/search/artist?limit=5&q=${encodeURIComponent(name)}`, { priority: 'high' });
+    return (d.data || []).find((x) => qNorm(x.name) === qNorm(name)) || null;
+  };
+  const topSong = async () => {
+    for (const a of order((await pool()).slice(0, 40), 'ts').slice(0, 2)) {
+      const dz = await deezerArtist(a.name);
+      if (!dz) continue;
+      const top = await getJSON(`https://api.deezer.com/artist/${dz.id}/top?limit=12`, { priority: 'high' });
+      const seen = new Set();
+      const songs = (top.data || []).filter((x) => { const k = qNorm(x.title); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+      if (songs.length < 6) continue;
+      const wrong = songs.slice(3).sort((x, y) => seed(`ts#${x.id}`) - seed(`ts#${y.id}`)).slice(0, 2);
+      return { type: 'topSong', vars: { artist: a.name },
+        options: shuffle([{ label: songs[0].title, correct: true }, ...wrong.map((x) => ({ label: x.title, correct: false }))]) };
+    }
+    return null;
+  };
+
+  const fans = async () => {
+    const p = order((await pool()).slice(0, 40), 'fa').slice(0, 5);
+    const found = [];
+    for (const a of p) {
+      const dz = await deezerArtist(a.name);
+      if (dz?.nb_fan) found.push({ name: a.name, fans: dz.nb_fan });
+      if (found.length === 3) break;
+    }
+    if (found.length < 3) return null;
+    found.sort((x, y) => y.fans - x.fans);
+    if (found[0].fans < found[1].fans * 1.15) return null; // zu knapp → nicht eindeutig
+    return { type: 'mostFans', options: shuffle(found.map((x, i) => ({ label: x.name, correct: i === 0 }))) };
+  };
+
+  const chart = async () => {
+    const d = await getJSON('https://api.deezer.com/chart/0/tracks?limit=100', { priority: 'high' });
+    const chartSongs = (d.data || []).filter((x) => x.title && x.artist?.name);
+    if (chartSongs.length < 20) return null;
+    const p = await pool();
+    const keys = new Set(p.map((a) => qNorm(a.name)));
+    const pick = order(chartSongs.filter((x) => keys.has(qNorm(x.artist.name))), 'ch')[0] || order(chartSongs.slice(0, 40), 'ch')[0];
+    const inChart = new Set(chartSongs.map((x) => qNorm(x.title)));
+    const mine = order((await myTracks(3, 200)).filter((x) => !inChart.has(qNorm(x.name)) && qNorm(x.artists[0]) !== qNorm(pick.artist.name)), 'chm');
+    const wrong = [];
+    for (const x of mine) if (!wrong.some((w) => w.artists[0] === x.artists[0])) { wrong.push(x); if (wrong.length === 2) break; }
+    if (wrong.length < 2) return null;
+    return { type: 'inCharts', options: shuffle([
+      { label: pick.title, sub: pick.artist.name, correct: true },
+      ...wrong.map((x) => ({ label: x.name, sub: x.artists.join(', '), correct: false })),
+    ]) };
+  };
+
+  // Externe Fragen (MusicBrainz/Deezer) mit Zeitlimit; schlägt eine fehl, kommt die nächste dran
+  const ext = (fn) => () => withTimeout(fn(), 9000);
+  return [releaseYear, albumOf, feat, notBy, country, ext(begin), ext(topSong), ext(fans), ext(chart)];
+}
+
+/** Tagesfrage: einmal am Tag gebaut (nur Daten bis gestern) und gespeichert, damit sie über den Tag gleich bleibt. */
 export async function buildQuiz(account) {
+  const today = localDate();
+  const saved = await query('SELECT quiz FROM daily_quiz WHERE account_id = $1 AND day = $2', [account.id, today]);
+  if (saved.rows.length) return saved.rows[0].quiz;
+  const q = await makeQuiz(account);
+  if (!q) return null;
+  await query('INSERT INTO daily_quiz (account_id, day, quiz) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [account.id, today, JSON.stringify(q)]);
+  return (await query('SELECT quiz FROM daily_quiz WHERE account_id = $1 AND day = $2', [account.id, today])).rows[0]?.quiz || q;
+}
+
+async function makeQuiz(account) {
   const uid = account.spotify_user_id;
   const tz = config.timezone;
   const today = localDate();
@@ -598,16 +809,25 @@ export async function buildQuiz(account) {
     return { type: 'hourMonth', options: shuffle([h, (h + 7) % 24, (h + 15) % 24].map((x, i) => ({ label: String(x), unit: 'hour', correct: i === 0 }))) };
   };
 
-  const makers = [
-    () => artistQuestion('artistYesterday', yesterday),
+  // Zuerst Musikwissen (reihum, täglich anders); die leichten Fragen zu den eigenen Hördaten nur noch als Rückfall
+  const hard = knowledgeMakers({ uid, tz, today, yesterday, seed, shuffle });
+  const start = seed('type') % hard.length;
+  for (let i = 0; i < hard.length; i++) {
+    try {
+      const q = await hard[(start + i) % hard.length]();
+      if (q) return q;
+    } catch (err) {
+      console.warn(`[tagesfrage] ${err.message}`);
+    }
+  }
+  const easy = [
+    () => artistQuestion('artistWeek', weekStart),
     songQuestion,
     minutesQuestion,
-    () => artistQuestion('artistWeek', weekStart),
     hourQuestion,
   ];
-  const start = seed('type') % makers.length;
-  for (let i = 0; i < makers.length; i++) {
-    const q = await makers[(start + i) % makers.length]();
+  for (const make of easy) {
+    const q = await make();
     if (q) return q;
   }
   return null;
@@ -619,8 +839,8 @@ async function quizState(account, ledgerRows) {
   if (!q) return null;
   const row = ledgerRows.find((r) => r.key === `quiz:${today}`);
   const options = q.options.map(({ correct, ...o }) => o); // Lösung erst nach dem Antworten
-  if (!row) return { type: q.type, options, answered: false };
-  return { type: q.type, options, answered: true, correct: row.silver > 0, answer: q.options.find((o) => o.correct).id };
+  if (!row) return { type: q.type, vars: q.vars || null, options, answered: false };
+  return { type: q.type, vars: q.vars || null, options, answered: true, correct: row.silver > 0, answer: q.options.find((o) => o.correct).id };
 }
 
 export async function answerQuiz(account, answer) {

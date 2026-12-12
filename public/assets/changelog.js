@@ -9,6 +9,19 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-12a',
+    date: '2026-12-12',
+    major: true,
+    items: [
+      {
+        icon: '🎯',
+        t: ['Tagesfrage: echtes Musikwissen', 'Daily question: real music knowledge', 'Question du jour : vraie culture musicale', 'Pregunta del día: cultura musical de verdad', 'Domanda del giorno: vera cultura musicale', 'Dagens fråga: riktig musikkunskap', 'Dagens spørgsmål: ægte musikviden'],
+        d: ['Deutlich schwerer und passend zu deinem Geschmack: Erscheinungsjahre, Alben, Features, Herkunft, Gründungsjahre, Hits und aktuelle Charts deiner Künstler.', 'Much harder and tailored to your taste: release years, albums, features, origins, founding years, hits and current charts of your artists.', 'Bien plus difficile et adaptée à tes goûts : années de sortie, albums, featurings, origines, dates de création, tubes et charts actuels de tes artistes.', 'Mucho más difícil y a tu gusto: años de lanzamiento, álbumes, colaboraciones, origen, año de formación, éxitos y listas actuales de tus artistas.', 'Molto più difficile e su misura: anni di uscita, album, featuring, provenienza, anni di fondazione, hit e classifiche attuali dei tuoi artisti.', 'Mycket svårare och efter din smak: utgivningsår, album, gästartister, ursprung, startår, hits och aktuella listor för dina artister.', 'Meget sværere og efter din smag: udgivelsesår, albums, gæsteoptrædener, oprindelse, startår, hits og aktuelle hitlister for dine kunstnere.'],
+        go: 'records',
+      },
+    ],
+  },
+  {
     id: '2026-12-10d',
     date: '2026-12-10',
     items: [

@@ -327,7 +327,7 @@ Für CD-Singles gibt es eigene Sammler-Belohnungen (1 / 10 / 25 / 50 / 100 CDs).
 | Entdecker des Monats (5 neue Künstler) | 1 Silber pro Monat |
 | Geburtstagsgeschenk | 1 Gold pro Jahr |
 | Jahresrückblick bis zum Ende angesehen | 1 Silber pro Jahr |
-| 🎯 Tagesfrage zu deinen eigenen Hördaten (z. B. „Wer war gestern dein meistgehörter Künstler?“) | richtig 1 Silber, falsch 1 Bronze, einmal pro Tag |
+| 🎯 Tagesfrage mit Musikwissen zu den eigenen Künstlern (Erscheinungsjahr, Album, Feature, Herkunft, Gründungsjahr, Deezer-Hits/-Fans/-Charts; einmal am Tag gebaut und gespeichert) | richtig 1 Silber, falsch 1 Bronze, einmal pro Tag |
 | 🎵 Song des Tages: ein alter Favorit (≥ 3 Plays, seit 30 Tagen nicht gehört) heute erneut hören | 1 Silber pro Tag (wird beim Sync erkannt) |
 
 Bereits erreichte Meilensteine werden beim ersten Öffnen nachträglich gutgeschrieben; wöchentliche und monatliche Belohnungen zählen ab dann.

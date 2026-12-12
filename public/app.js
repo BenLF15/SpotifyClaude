@@ -5494,6 +5494,7 @@
   function quizOptLabel(o) {
     if (o.unit === 'min') return `${fmt(Number(o.label))} ${t('unit.min')}`;
     if (o.unit === 'hour') return hourRange(Number(o.label));
+    if (o.unit === 'country') return `${flag(o.label)} ${countryName(o.label)}`;
     return o.label;
   }
 
@@ -5504,7 +5505,7 @@
       ? `<div class="daily-box quiz-box${q.answered ? (q.correct ? ' right' : ' wrong') : ''}">
           <div class="daily-head"><span class="daily-ico" aria-hidden="true">🎯</span><div><b>${esc(t('quiz.title'))}</b>
             <small>${esc(t('src.quiz.d'))}</small></div></div>
-          <p class="quiz-q">${esc(t(`quiz.q.${q.type}`))}</p>
+          <p class="quiz-q">${esc(t(`quiz.q.${q.type}`, q.vars || undefined))}</p>
           <div class="quiz-opts">${q.options.map((o) => {
             const state = q.answered ? (o.id === q.answer ? ' is-right' : o.id === q.picked ? ' is-wrong' : ' is-off') : '';
             return `<button type="button" class="quiz-opt${state}" data-quiz="${o.id}" ${q.answered ? 'disabled' : ''}>
