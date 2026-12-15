@@ -185,10 +185,6 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS festive boolean NOT NULL DEFAULT t
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS glass boolean NOT NULL DEFAULT false;
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS cover_checked_at timestamptz;
 
--- ---------------------------------------------------------------- Seltenheit „mythisch“ erlauben
-ALTER TABLE record_collection DROP CONSTRAINT IF EXISTS record_collection_rarity_check;
-ALTER TABLE record_collection ADD CONSTRAINT record_collection_rarity_check CHECK (rarity IN ('common', 'rare', 'epic', 'legendary', 'mythic'));
-
 -- ---------------------------------------------------------------- Bekanntheit (bestimmt die Seltenheit im Laden)
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS popularity integer;
 CREATE TABLE IF NOT EXISTS fame (
@@ -291,6 +287,9 @@ CREATE TABLE IF NOT EXISTS record_collection (
 
 -- ---------------------------------------------------------------- CD-Singles & Gratis-Laden (Admin)
 ALTER TABLE record_collection ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'record';
+-- Seltenheit „mythisch“ erlauben
+ALTER TABLE record_collection DROP CONSTRAINT IF EXISTS record_collection_rarity_check;
+ALTER TABLE record_collection ADD CONSTRAINT record_collection_rarity_check CHECK (rarity IN ('common', 'rare', 'epic', 'legendary', 'mythic'));
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS free_shop boolean NOT NULL DEFAULT false;
 
 -- ---------------------------------------------------------------- Höranstoß im Laden (wöchentlicher Cache der Spotify-Suche)

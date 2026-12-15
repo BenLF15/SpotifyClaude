@@ -9,6 +9,18 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-15a',
+    date: '2026-12-15',
+    major: true,
+    items: [
+      {
+        icon: '📶',
+        t: ['Schnell trotz schwachem Netz', 'Fast even on a weak connection', 'Rapide même avec un réseau faible', 'Rápido incluso con mala conexión', 'Veloce anche con rete debole', 'Snabb även med svagt nät', 'Hurtig selv med svagt net'],
+        d: ['Bei schlechter Verbindung öffnet Spotlfy nach kurzer Zeit automatisch mit dem gespeicherten Stand und lädt neue Daten im Hintergrund nach.', 'On a poor connection Spotlfy opens with your saved data after a moment and loads new data in the background.', 'Avec une mauvaise connexion, Spotlfy s’ouvre vite avec les données enregistrées et charge les nouvelles en arrière-plan.', 'Con mala conexión, Spotlfy se abre enseguida con los datos guardados y carga los nuevos en segundo plano.', 'Con una connessione scarsa, Spotlfy si apre subito con i dati salvati e carica quelli nuovi in background.', 'Vid dålig anslutning öppnas Spotlfy snabbt med sparade data och laddar nya i bakgrunden.', 'Ved dårlig forbindelse åbner Spotlfy hurtigt med gemte data og henter nye i baggrunden.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-12a',
     date: '2026-12-12',
     major: true,

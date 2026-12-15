@@ -8,16 +8,21 @@
   }
 
   // Offline-Hinweis: zeigt, wenn das Netz fehlt bzw. Daten aus dem Zwischenspeicher dieses Geräts kommen
+  // Bei schwachem Netz liefert der Service Worker nach kurzer Zeit den gespeicherten Stand (X-Spotlfy-Offline: slow)
+  // und meldet sich mit „fresh“, sobald die neuen Daten im Hintergrund angekommen sind.
   const offline = {
     cached: false,
-    mark(v) { if (v !== this.cached) { this.cached = v; this.render(); } },
+    slow: false,
+    mark(v, slow = false) { if (v !== this.cached || slow !== this.slow) { this.cached = v; this.slow = v && slow; this.render(); } },
     render() {
       const bar = document.getElementById('offline-bar');
       if (!bar || !window.SpotlfyI18n) return;
       const off = !navigator.onLine || this.cached;
       bar.hidden = !off;
+      bar.classList.toggle('slow', navigator.onLine && this.slow);
+      bar.firstElementChild.textContent = navigator.onLine && this.slow ? '📶' : '📴';
       document.body.classList.toggle('is-offline', off);
-      document.getElementById('offline-text').textContent = window.SpotlfyI18n.t(navigator.onLine ? 'offline.cached' : 'offline.text');
+      document.getElementById('offline-text').textContent = window.SpotlfyI18n.t(!navigator.onLine ? 'offline.text' : this.slow ? 'offline.slow' : 'offline.cached');
     },
   };
   window.addEventListener('online', () => { offline.cached = false; offline.render(); });
@@ -76,7 +81,8 @@
   async function api(path, opts = {}) {
     let res;
     try { res = await fetch(path, { credentials: 'same-origin', ...opts }); } catch (err) { offline.mark(true); throw err; }
-    offline.mark(res.headers.get('X-Spotlfy-Offline') === '1');
+    const off = res.headers.get('X-Spotlfy-Offline');
+    offline.mark(Boolean(off), off === 'slow');
     if (res.status === 401) {
       location.href = '/login';
       throw new Error('unauthorized');
@@ -6825,6 +6831,13 @@
     refreshAll();
     // Nach dem Verbinden läuft der erste Sync im Hintergrund – kurz danach neu laden.
     if (justConnected) setTimeout(refreshAll, 6000);
+    // Schwaches Netz: Frische Daten sind im Hintergrund angekommen → still neu laden (höchstens alle 45 s)
+    let freshAt = 0;
+    navigator.serviceWorker?.addEventListener('message', (e) => {
+      if (e.data?.type !== 'fresh' || !offline.cached || Date.now() - freshAt < 45_000 || document.hidden) return;
+      freshAt = Date.now();
+      refreshAll();
+    });
     // Alle 5 Minuten im Hintergrund auffrischen, wenn der Tab sichtbar ist.
     setInterval(() => { if (document.visibilityState === 'visible' && !['admin', 'profile'].includes(state.panel)) refreshAll(); }, 5 * 60_000);
   });
