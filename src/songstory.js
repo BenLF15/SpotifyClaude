@@ -1,6 +1,7 @@
 // Song der Woche als Story: Wie der meistgehörte Song der letzten 7 Tage entstand.
 // Quellen: Spotify (ISRC, Album), MusicBrainz (Credits, Studio, Samples), Wikipedia (Geschichte, Bedeutung),
 // Deezer (Hörproben auch der gesampelten Songs). An die Dienste gehen nur Songtitel, Künstler und ISRC.
+import { config } from './config.js';
 import { query } from './db.js';
 import { getJSON } from './apiclient.js';
 import { spotifyGet, bestImage } from './spotify.js';
@@ -122,11 +123,11 @@ async function wikipedia(lang, title, artist) {
     const text = Object.values(d.query?.pages || {})[0]?.extract || '';
     if (text.length < 300) continue;
     const chunks = text.split(/\n={2,3}\s*(.+?)\s*={2,3}\n/);
-    const sections = [{ kind: 'intro', text: sentences(chunks[0], 170) }];
+    const sections = [{ kind: 'intro', text: sentences(chunks[0], 380) }];
     for (let i = 1; i < chunks.length; i += 2) {
       const kind = SECTION_KIND.find(([, re]) => re.test(chunks[i].trim()))?.[0];
       const body = (chunks[i + 1] || '').trim();
-      if (kind && body.length > 120 && !sections.some((s) => s.kind === kind)) sections.push({ kind, heading: chunks[i].trim(), text: sentences(body, 190) });
+      if (kind && body.length > 120 && !sections.some((s) => s.kind === kind)) sections.push({ kind, heading: chunks[i].trim(), text: sentences(body, 400) });
     }
     const enText = l === 'en' ? text : await wikiText('en', title, artist).catch(() => '');
     return { lang: l, page, sections, samples: [...sampleMentions(enText, 'en'), ...(l === 'de' ? sampleMentions(text, 'de') : [])] };
@@ -194,12 +195,26 @@ async function build(account, tr, lang) {
     samples, wiki,
   };
   // „wenn passend“: nur zeigen, wenn es wirklich etwas zu erzählen gibt
-  story.v = 2;
+  story.v = 3;
   story.ok = Boolean(wiki?.sections?.length || samples.length || story.credits.length);
   return story;
 }
 
 /** Story zum meistgehörten Song der Woche (je Song und Sprache 14 Tage gespeichert). */
+// Persönliches zum Song: seit wann gehört, wie oft insgesamt, zu welcher Tageszeit; Genre und Herkunft des Künstlers
+async function personal(account, tr) {
+  const { rows } = await query(
+    `SELECT min(played_at) AS first, count(*)::int AS total,
+            mode() WITHIN GROUP (ORDER BY extract(hour FROM played_at AT TIME ZONE $3)::int) AS hour,
+            mode() WITHIN GROUP (ORDER BY extract(isodow FROM played_at AT TIME ZONE $3)::int) AS dow
+       FROM plays WHERE user_id = $1 AND track_id = $2`,
+    [account.spotify_user_id, tr.id, config.timezone],
+  );
+  const g = tr.artists?.[0] ? (await query('SELECT main_genre, country FROM artist_genres WHERE name_key = lower($1)', [tr.artists[0]])).rows[0] : null;
+  const r = rows[0] || {};
+  return { first: r.first, total: r.total || tr.plays, hour: r.hour ?? null, dow: r.dow ?? null, genre: g?.main_genre || null, country: g?.country || null };
+}
+
 export async function songStory(account, reqLang) {
   const list = await candidates(account);
   if (!list.length) return { available: false };
@@ -210,7 +225,7 @@ export async function songStory(account, reqLang) {
   for (const tr of list) {
     const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
     let story = hit.rows[0]?.data;
-    if (story && story.v !== 2) story = null; // ältere Fassung (lange Texte, ohne Samples aus dem Artikel) neu bauen
+    if (story && story.v !== 3) story = null; // ältere Fassung (lange Texte, ohne Samples aus dem Artikel) neu bauen
     if (!story) {
       if (built >= 2) break;
       built++;
@@ -222,12 +237,12 @@ export async function songStory(account, reqLang) {
       );
     }
     first ||= { tr, story };
-    if (story.ok) return { available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), ...story };
+    if (story.ok) return { available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), me: await personal(account, tr), ...story };
   }
   // Immer zeigen: notfalls der meistgehörte Song mit kurzer Story (Cover, Hörprobe, Steckbrief)
   const { tr, story } = first || { tr: list[0], story: null };
   return {
-    available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000),
+    available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), me: await personal(account, tr),
     ...(story || { track: { id: tr.id, name: tr.name, artists: tr.artists, album: tr.album, image: tr.image, release: null }, credits: [], studio: null, recorded: null, samples: [], wiki: null }),
   };
 }

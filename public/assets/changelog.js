@@ -9,6 +9,24 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-16b',
+    date: '2026-12-16',
+    major: true,
+    items: [
+      {
+        icon: '🎚️',
+        t: ['Song-Story neu erzählt', 'Song story, retold', 'Story du titre, réécrite', 'La historia, contada de nuevo', 'La storia del brano, riscritta', 'Låtstoryn, omberättad', 'Sangstoryen, genfortalt'],
+        d: ['5 bis 8 Kapitel zu Geschichte, Samples und Credits – plus deine Zahlen zum Song und jedes Mal andere Formulierungen.', '5 to 8 chapters on history, samples and credits – plus your own stats and fresh wording every time.', '5 à 8 chapitres sur l’histoire, les samples et les crédits – avec tes chiffres et des formulations variées.', 'De 5 a 8 capítulos sobre historia, samples y créditos, con tus cifras y textos que cambian.', 'Da 5 a 8 capitoli su storia, campioni e crediti – con i tuoi numeri e frasi sempre diverse.', '5–8 kapitel om historia, samplingar och medverkande – plus din statistik och nya formuleringar.', '5–8 kapitler om historie, samples og medvirkende – plus dine tal og nye formuleringer.'],
+        go: 'overview',
+      },
+      {
+        icon: '✨',
+        t: ['Eigene Icons', 'Custom icons', 'Icônes maison', 'Iconos propios', 'Icone su misura', 'Egna ikoner', 'Egne ikoner'],
+        d: ['Statt Emojis zeigt Spotlfy jetzt eigene, zweifarbige Icons in der Akzentfarbe.', 'Instead of emojis Spotlfy now shows its own two-tone icons in your accent colour.', 'À la place des emojis, Spotlfy affiche ses propres icônes bicolores.', 'En lugar de emojis, Spotlfy muestra iconos propios a dos tonos.', 'Al posto delle emoji, Spotlfy mostra icone proprie bicolori.', 'I stället för emojis visar Spotlfy nu egna tvåfärgade ikoner.', 'I stedet for emojis viser Spotlfy nu egne tofarvede ikoner.'],
+      },
+    ],
+  },
+  {
     id: '2026-12-16a',
     date: '2026-12-16',
     major: true,
