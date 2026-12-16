@@ -8,7 +8,6 @@ import { spotifyGet, bestImage } from './spotify.js';
 const UA = { 'User-Agent': 'Spotlfy/1.0 (private music statistics app)' };
 const MB = 'https://musicbrainz.org/ws/2';
 const LANGS = ['de', 'en', 'fr', 'es', 'it', 'sv', 'da'];
-const MIN_PLAYS = 4;
 const norm = (s) => String(s || '').toLowerCase().replace(/\s*[([].*?[)\]]\s*/g, ' ').replace(/\s+-\s+.*$/, '')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -112,16 +111,20 @@ async function deezerHit(title, artist) {
 }
 
 // ---------------------------------------------------------------- Zusammenbauen
-async function topSong(account) {
-  const { rows } = await query(
-    `SELECT t.id, t.name, t.artist_names AS artists, t.album_name AS album, t.album_image AS image, count(*)::int AS plays,
-            sum(p.ms_played)::bigint AS ms
-       FROM plays p JOIN tracks t ON t.id = p.track_id
-      WHERE p.user_id = $1 AND p.played_at > now() - interval '7 days'
-      GROUP BY t.id ORDER BY plays DESC, ms DESC LIMIT 1`,
-    [account.spotify_user_id],
-  );
-  return rows[0] && rows[0].plays >= MIN_PLAYS ? rows[0] : null;
+// Kandidaten: die meistgehörten Songs der Woche, sonst der letzten 30 Tage, sonst insgesamt
+async function candidates(account) {
+  for (const range of ['7 days', '30 days', '100 years']) {
+    const { rows } = await query(
+      `SELECT t.id, t.name, t.artist_names AS artists, t.album_name AS album, t.album_image AS image, count(*)::int AS plays,
+              sum(p.ms_played)::bigint AS ms
+         FROM plays p JOIN tracks t ON t.id = p.track_id
+        WHERE p.user_id = $1 AND p.played_at > now() - $2::interval
+        GROUP BY t.id ORDER BY plays DESC, ms DESC LIMIT 6`,
+      [account.spotify_user_id, range],
+    );
+    if (rows.length) return rows;
+  }
+  return [];
 }
 
 async function build(account, tr, lang) {
@@ -150,27 +153,40 @@ async function build(account, tr, lang) {
     samples, wiki,
   };
   // „wenn passend“: nur zeigen, wenn es wirklich etwas zu erzählen gibt
-  story.ok = Boolean(wiki?.sections?.length >= 2 || samples.length || story.credits.length >= 3);
+  story.ok = Boolean(wiki?.sections?.length || samples.length || story.credits.length);
   return story;
 }
 
 /** Story zum meistgehörten Song der Woche (je Song und Sprache 14 Tage gespeichert). */
 export async function songStory(account, reqLang) {
-  const tr = await topSong(account);
-  if (!tr) return { available: false };
+  const list = await candidates(account);
+  if (!list.length) return { available: false };
   const lang = LANGS.includes(reqLang) ? reqLang : LANGS.includes(account.lang) ? account.lang : 'de';
-  const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
-  let story = hit.rows[0]?.data;
-  if (!story) {
-    story = await build(account, tr, lang);
-    await query(
-      `INSERT INTO song_story (track_id, lang, data, checked_at) VALUES ($1, $2, $3, now())
-       ON CONFLICT (track_id, lang) DO UPDATE SET data = EXCLUDED.data, checked_at = now()`,
-      [tr.id, lang, JSON.stringify(story)],
-    );
+  // Erster Song mit genug Material; höchstens 2 neue Abfragen pro Aufruf (der Rest beim nächsten Laden)
+  let built = 0;
+  let first = null;
+  for (const tr of list) {
+    const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
+    let story = hit.rows[0]?.data;
+    if (!story) {
+      if (built >= 2) break;
+      built++;
+      story = await build(account, tr, lang);
+      await query(
+        `INSERT INTO song_story (track_id, lang, data, checked_at) VALUES ($1, $2, $3, now())
+         ON CONFLICT (track_id, lang) DO UPDATE SET data = EXCLUDED.data, checked_at = now()`,
+        [tr.id, lang, JSON.stringify(story)],
+      );
+    }
+    first ||= { tr, story };
+    if (story.ok) return { available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), ...story };
   }
-  if (!story.ok) return { available: false };
-  return { available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), ...story };
+  // Immer zeigen: notfalls der meistgehörte Song mit kurzer Story (Cover, Hörprobe, Steckbrief)
+  const { tr, story } = first || { tr: list[0], story: null };
+  return {
+    available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000),
+    ...(story || { track: { id: tr.id, name: tr.name, artists: tr.artists, album: tr.album, image: tr.image, release: null }, credits: [], studio: null, recorded: null, samples: [], wiki: null }),
+  };
 }
 
 /** Hörprobe eines gesampelten Songs (Deezer-ID aus der gespeicherten Story). */
