@@ -17,6 +17,7 @@ import { pushJob } from './push.js';
 import { coverProxy } from './covers.js';
 import { apiBlock } from './sync.js';
 import * as preview from './preview.js';
+import { songStory, samplePreviewUrl } from './songstory.js';
 import * as concerts from './concerts.js';
 import * as push from './push.js';
 import { videoFor } from './videos.js';
@@ -636,6 +637,22 @@ api.get(
     const years = await features.wrappedYears(req.sid);
     const year = yearParam(req.query.year) || years[0] || new Date().getFullYear();
     res.json({ years, ...(await features.wrapped(req.sid, year)) });
+  }),
+);
+// Song der Woche: wie er entstand (Story)
+api.get(
+  '/song-story',
+  wrap(async (req, res) => {
+    res.json(await songStory(req.account, String(req.query.lang || '')));
+  }),
+);
+api.get(
+  '/song-story/sample/:id',
+  wrap(async (req, res) => {
+    if (!/^\d{1,12}$/.test(req.params.id)) return res.status(400).end();
+    const url = await samplePreviewUrl(req.params.id).catch(() => null);
+    if (!url) return res.status(404).end();
+    try { await preview.streamUrl(url, req, res); } catch { if (!res.headersSent) res.status(502).end(); else res.end(); }
   }),
 );
 // Hörprobe eines Songs für die Story (über den eigenen Server durchgereicht)

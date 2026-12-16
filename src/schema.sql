@@ -366,3 +366,12 @@ CREATE TABLE IF NOT EXISTS daily_quiz (
   PRIMARY KEY (account_id, day)
 );
 DELETE FROM daily_quiz WHERE day < current_date - 7;
+
+-- Song der Woche als Story (Entstehung, Credits, Samples, Wikipedia-Abschnitte), je Song und Sprache
+CREATE TABLE IF NOT EXISTS song_story (
+  track_id   text NOT NULL,
+  lang       text NOT NULL,
+  data       jsonb NOT NULL,
+  checked_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (track_id, lang)
+);

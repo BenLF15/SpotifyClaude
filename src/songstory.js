@@ -1,0 +1,182 @@
+// Song der Woche als Story: Wie der meistgehörte Song der letzten 7 Tage entstand.
+// Quellen: Spotify (ISRC, Album), MusicBrainz (Credits, Studio, Samples), Wikipedia (Geschichte, Bedeutung),
+// Deezer (Hörproben auch der gesampelten Songs). An die Dienste gehen nur Songtitel, Künstler und ISRC.
+import { query } from './db.js';
+import { getJSON } from './apiclient.js';
+import { spotifyGet, bestImage } from './spotify.js';
+
+const UA = { 'User-Agent': 'Spotlfy/1.0 (private music statistics app)' };
+const MB = 'https://musicbrainz.org/ws/2';
+const LANGS = ['de', 'en', 'fr', 'es', 'it', 'sv', 'da'];
+const MIN_PLAYS = 4;
+const norm = (s) => String(s || '').toLowerCase().replace(/\s*[([].*?[)\]]\s*/g, ' ').replace(/\s+-\s+.*$/, '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+let mbLast = 0;
+async function mb(path) {
+  const wait = mbLast + 1200 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  mbLast = Date.now();
+  return getJSON(`${MB}/${path}${path.includes('?') ? '&' : '?'}fmt=json`, { headers: UA, timeout: 12_000 });
+}
+
+// ---------------------------------------------------------------- MusicBrainz: Credits, Studio, Samples
+const ROLE = {
+  producer: 'producer', 'co-producer': 'producer', engineer: 'engineer', mix: 'mix', mastering: 'mastering',
+  vocal: 'vocals', instrument: 'instrument', programming: 'programming', arranger: 'arranger',
+};
+async function musicbrainz(isrc, title, artist) {
+  // Kandidaten: Aufnahme zur ISRC und passende Suchtreffer; Credits hängen oft nur an der „Haupt“-Aufnahme
+  const cands = [];
+  if (isrc) for (const r of (await mb(`isrc/${encodeURIComponent(isrc)}`).catch(() => null))?.recordings || []) cands.push(r.id);
+  const q = encodeURIComponent(`recording:"${title.replace(/"/g, '')}" AND artist:"${artist.replace(/"/g, '')}"`);
+  const found = ((await mb(`recording?query=${q}&limit=25`).catch(() => null))?.recordings || [])
+    .filter((r) => norm(r.title) === norm(title) && norm(r['artist-credit']?.[0]?.name) === norm(artist) && !r.video)
+    .sort((x, y) => String(x['first-release-date'] || '9999').localeCompare(String(y['first-release-date'] || '9999')));
+  for (const r of found) if (!cands.includes(r.id)) cands.push(r.id);
+  let full = null;
+  for (const id of cands.slice(0, 4)) {
+    const f = await mb(`recording/${id}?inc=artist-rels+place-rels+recording-rels+work-rels+work-level-rels+releases`).catch(() => null);
+    if (f && (!full || (f.relations || []).length > (full.relations || []).length)) full = f;
+    if ((full?.relations || []).length >= 8) break;
+  }
+  if (!full) return null;
+  const credits = [];
+  const add = (role, name, detail) => { if (name && !credits.some((c) => c.role === role && c.name === name)) credits.push({ role, name, detail: detail || null }); };
+  let studio = null;
+  let recorded = null;
+  const samples = [];
+  for (const r of full.relations || []) {
+    if (r['target-type'] === 'artist' && ROLE[r.type]) add(ROLE[r.type], r.artist?.name, (r.attributes || []).join(', '));
+    if (r['target-type'] === 'place' && /recorded at|mixed at/.test(r.type) && !studio) { studio = r.place?.name; recorded = r.begin || null; }
+    if (r['target-type'] === 'recording' && r.type === 'samples material' && r.direction === 'forward' && r.recording) {
+      samples.push({ title: r.recording.title, artist: r.recording['artist-credit']?.map((a) => a.name).join(', ') || null });
+    }
+    if (r['target-type'] === 'work' && r.work) {
+      for (const w of r.work.relations || []) {
+        if (w['target-type'] === 'artist' && ['composer', 'lyricist', 'writer'].includes(w.type)) add(w.type, w.artist?.name);
+      }
+    }
+  }
+  const dates = (full.releases || []).map((x) => x.date).filter(Boolean).sort();
+  return { credits, studio, recorded, samples: samples.slice(0, 4), firstRelease: dates[0] || null };
+}
+
+// ---------------------------------------------------------------- Wikipedia: Geschichte und Bedeutung
+const SECTION_KIND = [
+  ['background', /^(background|hintergrund|entstehung|historique|genèse|antecedentes|contexto|storia|bakgrund|baggrund|history|origin|conception|writing|development)/i],
+  ['recording', /^(recording|production|aufnahme|produktion|enregistrement|grabación|producción|registrazione|produzione|inspelning|indspilning)/i],
+  ['composition', /^(composition|music|musik|komposition|composición|composizione|musikalisch)/i],
+  ['meaning', /^(lyrics|meaning|theme|songtext|text|inhalt|bedeutung|paroles|thème|letra|significado|testo|significato|låttext|tema)/i],
+  ['release', /^(release|veröffentlichung|sortie|lanzamiento|pubblicazione|utgivning|udgivelse)/i],
+  ['reception', /^(reception|critical|rezeption|kritik|accueil|recepción|crítica|accoglienza|mottagande|modtagelse)/i],
+];
+const wikiApi = (lang, params) => getJSON(`https://${lang}.wikipedia.org/w/api.php?format=json&origin=*&${params}`, { headers: UA, timeout: 10_000 });
+
+async function wikiFind(lang, title, artist) {
+  const d = await wikiApi(lang, `action=query&list=search&srlimit=6&srsearch=${encodeURIComponent(`"${title}" ${artist}`)}`);
+  const t = norm(title);
+  const hit = (d.query?.search || []).find((x) => norm(x.title).startsWith(t) && (norm(x.snippet).includes(norm(artist).split(' ')[0]) || /song|single|lied|chanson|canción|canzone|låt|sang/i.test(x.title + x.snippet)));
+  return hit?.title || null;
+}
+const sentences = (txt, max) => {
+  const parts = txt.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+(\s|$)/g) || [txt];
+  let out = '';
+  for (const p of parts) { if ((out + p).length > max && out) break; out += p; }
+  return out.trim();
+};
+async function wikipedia(lang, title, artist) {
+  for (const l of [...new Set([lang, 'en'])]) {
+    const page = await wikiFind(l, title, artist).catch(() => null);
+    if (!page) continue;
+    const d = await wikiApi(l, `action=query&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(page)}`);
+    const text = Object.values(d.query?.pages || {})[0]?.extract || '';
+    if (text.length < 300) continue;
+    const chunks = text.split(/\n={2,3}\s*(.+?)\s*={2,3}\n/);
+    const sections = [{ kind: 'intro', text: sentences(chunks[0], 420) }];
+    for (let i = 1; i < chunks.length; i += 2) {
+      const kind = SECTION_KIND.find(([, re]) => re.test(chunks[i].trim()))?.[0];
+      const body = (chunks[i + 1] || '').trim();
+      if (kind && body.length > 120 && !sections.some((s) => s.kind === kind)) sections.push({ kind, heading: chunks[i].trim(), text: sentences(body, 460) });
+    }
+    return { lang: l, page, url: `https://${l}.wikipedia.org/wiki/${encodeURIComponent(page.replace(/ /g, '_'))}`, sections };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- Deezer: Hörproben und Cover der Samples
+async function deezerHit(title, artist) {
+  const d = await getJSON(`https://api.deezer.com/search?limit=8&q=${encodeURIComponent(`artist:"${artist}" track:"${title}"`)}`, { priority: 'high' }).catch(() => null);
+  const hit = (d?.data || []).find((x) => norm(x.title) === norm(title)) || d?.data?.[0];
+  return hit ? { id: hit.id, cover: hit.album?.cover_medium || null, year: null } : null;
+}
+
+// ---------------------------------------------------------------- Zusammenbauen
+async function topSong(account) {
+  const { rows } = await query(
+    `SELECT t.id, t.name, t.artist_names AS artists, t.album_name AS album, t.album_image AS image, count(*)::int AS plays,
+            sum(p.ms_played)::bigint AS ms
+       FROM plays p JOIN tracks t ON t.id = p.track_id
+      WHERE p.user_id = $1 AND p.played_at > now() - interval '7 days'
+      GROUP BY t.id ORDER BY plays DESC, ms DESC LIMIT 1`,
+    [account.spotify_user_id],
+  );
+  return rows[0] && rows[0].plays >= MIN_PLAYS ? rows[0] : null;
+}
+
+async function build(account, tr, lang) {
+  const artist = tr.artists?.[0] || '';
+  let isrc = null;
+  let release = null;
+  let image = tr.image;
+  if (/^[0-9A-Za-z]{22}$/.test(tr.id)) {
+    const sp = await spotifyGet(account.spotify_user_id, `/tracks/${tr.id}`).catch(() => null);
+    isrc = sp?.external_ids?.isrc || null;
+    release = sp?.album?.release_date || null;
+    image = bestImage(sp?.album?.images) || image;
+  }
+  const [mbData, wiki] = await Promise.all([
+    musicbrainz(isrc, tr.name, artist).catch((e) => { console.warn('[songstory] MusicBrainz', e.message); return null; }),
+    wikipedia(lang, tr.name, artist).catch((e) => { console.warn('[songstory] Wikipedia', e.message); return null; }),
+  ]);
+  const samples = [];
+  for (const s of mbData?.samples || []) {
+    const dz = s.artist ? await deezerHit(s.title, s.artist) : null;
+    samples.push({ ...s, deezer: dz?.id || null, cover: dz?.cover || null });
+  }
+  const story = {
+    track: { id: tr.id, name: tr.name, artists: tr.artists, album: tr.album, image, release: release || mbData?.firstRelease || null },
+    credits: mbData?.credits || [], studio: mbData?.studio || null, recorded: mbData?.recorded || null,
+    samples, wiki,
+  };
+  // „wenn passend“: nur zeigen, wenn es wirklich etwas zu erzählen gibt
+  story.ok = Boolean(wiki?.sections?.length >= 2 || samples.length || story.credits.length >= 3);
+  return story;
+}
+
+/** Story zum meistgehörten Song der Woche (je Song und Sprache 14 Tage gespeichert). */
+export async function songStory(account, reqLang) {
+  const tr = await topSong(account);
+  if (!tr) return { available: false };
+  const lang = LANGS.includes(reqLang) ? reqLang : LANGS.includes(account.lang) ? account.lang : 'de';
+  const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
+  let story = hit.rows[0]?.data;
+  if (!story) {
+    story = await build(account, tr, lang);
+    await query(
+      `INSERT INTO song_story (track_id, lang, data, checked_at) VALUES ($1, $2, $3, now())
+       ON CONFLICT (track_id, lang) DO UPDATE SET data = EXCLUDED.data, checked_at = now()`,
+      [tr.id, lang, JSON.stringify(story)],
+    );
+  }
+  if (!story.ok) return { available: false };
+  return { available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), ...story };
+}
+
+/** Hörprobe eines gesampelten Songs (Deezer-ID aus der gespeicherten Story). */
+export async function samplePreviewUrl(deezerId) {
+  const d = await getJSON(`https://api.deezer.com/track/${Number(deezerId)}`, { priority: 'high' });
+  return d?.preview || null;
+}
+
+

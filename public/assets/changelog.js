@@ -9,6 +9,19 @@
    Nutzer sehen beim nächsten Öffnen einmalig ein Pop-up mit allen Einträgen, die sie noch nicht kennen. */
 window.SpotlfyNews = [
   {
+    id: '2026-12-16a',
+    date: '2026-12-16',
+    major: true,
+    items: [
+      {
+        icon: '🎚️',
+        t: ['Song der Woche: die Story', 'Song of the week: the story', 'Titre de la semaine : l’histoire', 'Canción de la semana: la historia', 'Brano della settimana: la storia', 'Veckans låt: historien', 'Ugens sang: historien'],
+        d: ['Dein meistgehörter Song der Woche als Story: Entstehung, Samples zum Anhören, Credits, Geschichte und Bedeutung.', 'Your most played song of the week as a story: how it was made, samples to listen to, credits, history and meaning.', 'Ton titre le plus écouté de la semaine en story : création, samples à écouter, crédits, histoire et sens.', 'Tu canción más escuchada de la semana como historia: creación, samples para escuchar, créditos, historia y significado.', 'Il tuo brano più ascoltato della settimana come storia: nascita, campioni da ascoltare, crediti, storia e significato.', 'Veckans mest spelade låt som story: hur den gjordes, samplingar att lyssna på, medverkande, historia och betydelse.', 'Ugens mest spillede sang som story: tilblivelse, samples at lytte til, medvirkende, historie og betydning.'],
+        go: 'overview',
+      },
+    ],
+  },
+  {
     id: '2026-12-15a',
     date: '2026-12-15',
     major: true,
