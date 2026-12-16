@@ -84,6 +84,36 @@ const sentences = (txt, max) => {
   for (const p of parts) { if ((out + p).length > max && out) break; out += p; }
   return out.trim();
 };
+async function wikiText(lang, title, artist) {
+  const page = await wikiFind(lang, title, artist);
+  if (!page) return '';
+  const d = await wikiApi(lang, `action=query&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(page)}`);
+  return Object.values(d.query?.pages || {})[0]?.extract || '';
+}
+// Welche Samples stecken im Song? Aus dem Artikeltext: „samples "X" by Y“, „interpolates …“, „Sample aus „X“ von Y“
+const SAMPLE_RE = {
+  en: /\b(?:samples?|sampling|sampled|interpolat(?:es|ion of|ed)|borrows? from)\b[^.]{0,80}?["“]([^"”]{2,60})["”],?\s*(?:\([^)]*\)\s*)?(?:(?:a|the)\s+(?:\d{4}\s+)?(?:song|track|single|recording)\s+)?(?:(?:written|recorded|performed|composed)(?: and \w+)?\s+)?by\s+([A-Z][\w'’&.\- ]{1,40}?)(?=[,.;:()]|\s(?:and|from|which|as|in|on|for|that|with)\b)/g,
+  de: /\bSample[sn]?\b[^.]{0,60}?„([^“]{2,60})“\s*(?:\([^)]*\)\s*)?(?:von|der Band|des Musikers|der Sängerin|des Sängers|der Gruppe)\s+([A-ZÄÖÜ][\w'’&.\- ]{1,40}?)(?=[,.;:()]|\s(?:und|aus|von|der|im|auf)\b)/g,
+};
+const LIST_RE = {
+  en: /["“]([^"”]{2,60})["”],?\s*(?:\([^)]*\)\s*)?(?:(?:written|recorded|performed|composed)(?: and \w+)?\s+)?by\s+([A-Z][\w'’&.\- ]{1,40}?)(?=[,.;:()]|\s(?:and|from|which|as|in|on|for|that|with)\b)/g,
+  de: /„([^“]{2,60})“\s*(?:\([^)]*\)\s*)?(?:von|der Band|des Musikers|der Sängerin|des Sängers|der Gruppe)\s+([A-ZÄÖÜ][\w'’&.\- ]{1,40}?)(?=[,.;:()]|\s(?:und|aus|von|der|im|auf)\b)/g,
+};
+function sampleMentions(text, lang) {
+  const out = [];
+  for (const m of String(text || '').matchAll(SAMPLE_RE[lang])) {
+    const sentence = (text.slice(Math.max(0, text.lastIndexOf('.', m.index) + 1), text.indexOf('.', m.index + m[0].length) + 1) || m[0]).replace(/\s+/g, ' ').trim();
+    const kind = /interpolat/i.test(m[0]) ? 'interpolation' : 'sample';
+    // Aufzählungen im selben Satz („"A" by X, "B" by Y and "C" by Z“) mitnehmen
+    const pairs = [...sentence.matchAll(LIST_RE[lang])].map((x) => [x[1].trim(), x[2].trim()]);
+    if (!pairs.length) pairs.push([m[1].trim(), m[2].trim()]);
+    for (const [title, artist] of pairs) {
+      if (!out.some((x) => norm(x.title) === norm(title))) out.push({ title, artist, how: pairs.length === 1 && sentence.length <= 160 ? sentence : null, kind });
+    }
+  }
+  return out.slice(0, 4);
+}
+
 async function wikipedia(lang, title, artist) {
   for (const l of [...new Set([lang, 'en'])]) {
     const page = await wikiFind(l, title, artist).catch(() => null);
@@ -92,13 +122,14 @@ async function wikipedia(lang, title, artist) {
     const text = Object.values(d.query?.pages || {})[0]?.extract || '';
     if (text.length < 300) continue;
     const chunks = text.split(/\n={2,3}\s*(.+?)\s*={2,3}\n/);
-    const sections = [{ kind: 'intro', text: sentences(chunks[0], 420) }];
+    const sections = [{ kind: 'intro', text: sentences(chunks[0], 170) }];
     for (let i = 1; i < chunks.length; i += 2) {
       const kind = SECTION_KIND.find(([, re]) => re.test(chunks[i].trim()))?.[0];
       const body = (chunks[i + 1] || '').trim();
-      if (kind && body.length > 120 && !sections.some((s) => s.kind === kind)) sections.push({ kind, heading: chunks[i].trim(), text: sentences(body, 460) });
+      if (kind && body.length > 120 && !sections.some((s) => s.kind === kind)) sections.push({ kind, heading: chunks[i].trim(), text: sentences(body, 190) });
     }
-    return { lang: l, page, url: `https://${l}.wikipedia.org/wiki/${encodeURIComponent(page.replace(/ /g, '_'))}`, sections };
+    const enText = l === 'en' ? text : await wikiText('en', title, artist).catch(() => '');
+    return { lang: l, page, sections, samples: [...sampleMentions(enText, 'en'), ...(l === 'de' ? sampleMentions(text, 'de') : [])] };
   }
   return null;
 }
@@ -107,7 +138,9 @@ async function wikipedia(lang, title, artist) {
 async function deezerHit(title, artist) {
   const d = await getJSON(`https://api.deezer.com/search?limit=8&q=${encodeURIComponent(`artist:"${artist}" track:"${title}"`)}`, { priority: 'high' }).catch(() => null);
   const hit = (d?.data || []).find((x) => norm(x.title) === norm(title)) || d?.data?.[0];
-  return hit ? { id: hit.id, cover: hit.album?.cover_medium || null, year: null } : null;
+  if (!hit) return null;
+  const al = hit.album?.id ? await getJSON(`https://api.deezer.com/album/${hit.album.id}`, { priority: 'high' }).catch(() => null) : null;
+  return { id: hit.id, cover: hit.album?.cover_medium || null, year: Number(String(al?.release_date || '').slice(0, 4)) || null };
 }
 
 // ---------------------------------------------------------------- Zusammenbauen
@@ -142,17 +175,26 @@ async function build(account, tr, lang) {
     musicbrainz(isrc, tr.name, artist).catch((e) => { console.warn('[songstory] MusicBrainz', e.message); return null; }),
     wikipedia(lang, tr.name, artist).catch((e) => { console.warn('[songstory] Wikipedia', e.message); return null; }),
   ]);
-  const samples = [];
-  for (const s of mbData?.samples || []) {
-    const dz = s.artist ? await deezerHit(s.title, s.artist) : null;
-    samples.push({ ...s, deezer: dz?.id || null, cover: dz?.cover || null });
+  // Samples aus MusicBrainz und dem Artikeltext zusammenführen
+  const found = [...(mbData?.samples || [])];
+  for (const w of wiki?.samples || []) {
+    const same = found.find((x) => norm(x.title) === norm(w.title));
+    if (same) Object.assign(same, { how: same.how || w.how, kind: w.kind });
+    else found.push(w);
   }
+  const samples = [];
+  for (const s of found.slice(0, 4)) {
+    const dz = s.artist ? await deezerHit(s.title, s.artist) : null;
+    samples.push({ ...s, deezer: dz?.id || null, cover: dz?.cover || null, year: dz?.year || null });
+  }
+  if (wiki) delete wiki.samples;
   const story = {
     track: { id: tr.id, name: tr.name, artists: tr.artists, album: tr.album, image, release: release || mbData?.firstRelease || null },
     credits: mbData?.credits || [], studio: mbData?.studio || null, recorded: mbData?.recorded || null,
     samples, wiki,
   };
   // „wenn passend“: nur zeigen, wenn es wirklich etwas zu erzählen gibt
+  story.v = 2;
   story.ok = Boolean(wiki?.sections?.length || samples.length || story.credits.length);
   return story;
 }
@@ -168,6 +210,7 @@ export async function songStory(account, reqLang) {
   for (const tr of list) {
     const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
     let story = hit.rows[0]?.data;
+    if (story && story.v !== 2) story = null; // ältere Fassung (lange Texte, ohne Samples aus dem Artikel) neu bauen
     if (!story) {
       if (built >= 2) break;
       built++;

@@ -200,6 +200,12 @@
     const x = new Date(`${d.length === 7 ? `${d}-01` : d}T12:00:00Z`);
     return Number.isNaN(x.getTime()) ? d : new Intl.DateTimeFormat(I.locale, d.length === 7 ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long', year: 'numeric' }).format(x);
   };
+  const short = (txt, max) => {
+    const parts = String(txt || '').match(/[^.!?]+[.!?]+(\s|$)/g) || [txt];
+    let out = '';
+    for (const p of parts) { if ((out + p).length > max && out) break; out += p; }
+    return out.trim().length > max + 60 ? `${out.slice(0, max).replace(/\s\S*$/, '')} …` : out.trim();
+  };
   const ROLE_ORDER = ['writer', 'composer', 'lyricist', 'producer', 'vocals', 'instrument', 'programming', 'arranger', 'engineer', 'mix', 'mastering'];
   function slides(d) {
     const tr = d.track; const artist = (tr.artists || []).join(', ');
@@ -209,13 +215,15 @@
       text: t('sos.intro', { n: d.plays, m: d.minutes }), cover: tr.image, dur: 9000 });
     const facts = [['release', fmtDate(tr.release)], ['album', tr.album], ['studio', d.studio], ['recorded', fmtDate(d.recorded)]].filter(([, v]) => v);
     const intro = d.wiki?.sections?.find((s) => s.kind === 'intro');
-    if (facts.length >= 2 || intro) out.push({ kind: 'facts', src: main, label: t('sos.k.facts'), title: t('sos.t.facts'), facts, text: intro?.text, cover: tr.image, dur: 12000 });
+    if (facts.length >= 2 || intro) out.push({ kind: 'facts', src: main, label: t('sos.k.facts'), title: t('sos.t.facts'), facts, text: intro ? short(intro.text, 170) : null, cover: tr.image, dur: 12000 });
     const order = ['background', 'recording', 'composition', 'meaning', 'release', 'reception'];
     const secs = (d.wiki?.sections || []).filter((s) => s.kind !== 'intro').sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-    for (const s of secs) out.push({ kind: 'wiki', src: main, label: t(`sos.k.${s.kind}`), title: t(`sos.t.${s.kind}`), text: s.text, cover: tr.image, dur: 9000 + Math.min(7000, s.text.length * 18) });
+    for (const s of secs) out.push({ kind: 'wiki', src: main, label: t(`sos.k.${s.kind}`), title: t(`sos.t.${s.kind}`), text: short(s.text, 190), cover: tr.image, dur: 8000 + Math.min(4000, s.text.length * 15) });
     for (const s of d.samples) {
-      out.push({ kind: 'sample', src: s.deezer ? `/api/song-story/sample/${s.deezer}` : main, label: t('sos.k.sample'), title: s.title,
-        sub: `<b>${esc(s.artist || '')}</b>`, text: t('sos.sampleText', { song: tr.name, sample: s.title }), cover: s.cover || tr.image, pair: [tr.image, s.cover], dur: 10000 });
+      const interp = s.kind === 'interpolation';
+      const how = s.how && (document.documentElement.lang || 'de').startsWith(/„/.test(s.how) ? 'de' : 'en') ? s.how : null;
+      out.push({ kind: 'sample', src: s.deezer ? `/api/song-story/sample/${s.deezer}` : main, label: t(interp ? 'sos.k.interp' : 'sos.k.sample'), title: s.title,
+        sub: `<b>${esc(s.artist || '')}</b>${s.year ? ` · ${s.year}` : ''}`, text: how || t(interp ? 'sos.interpText' : 'sos.sampleText', { song: tr.name, sample: s.title }), cover: s.cover || tr.image, pair: [tr.image, s.cover], dur: 9000 });
     }
     if (d.samples.length > 1) out.push({ kind: 'all', src: main, label: t('sos.k.all'), title: t('sos.t.all', { n: d.samples.length + 1 }), covers: [tr.image, ...d.samples.map((s) => s.cover)], cover: tr.image, dur: 8000 });
     const credits = [...d.credits].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
@@ -229,21 +237,20 @@
   const cov = (u, cls = '') => `<div class="sos-cov ${cls}">${u ? `<img src="${esc(img(u))}" alt="">` : ''}</div>`;
   function slideHTML(s, d) {
     const eq = '<canvas class="sos-eq" aria-hidden="true"></canvas>';
-    const srcNote = `<p class="sos-src">${esc([d.wiki ? `Wikipedia (${d.wiki.lang})` : null, (d.credits.length || d.studio || d.samples.length) ? 'MusicBrainz' : null].filter(Boolean).join(' · '))}</p>`;
     const head = `<p class="sos-k">${esc(s.label)}</p><h2>${esc(s.title)}</h2>${s.sub ? `<p class="sos-sub">${s.sub}</p>` : ''}`;
     let body = '';
     if (s.kind === 'hero') body = `${cov(s.cover)}${head}${eq}<p class="sos-sub">${esc(s.text)}</p>`;
-    else if (s.kind === 'facts') body = `${head}<div class="sos-tiles">${s.facts.map(([k, v]) => `<div class="sos-tile"><span>${ICON[k]} ${esc(t(`sos.f.${k}`))}</span><b>${esc(v)}</b></div>`).join('')}</div>${s.text ? `<div class="sos-quote"><p>${esc(s.text)}</p></div>` : ''}${srcNote}`;
-    else if (s.kind === 'wiki') body = `${head}<div class="sos-quote"><p>${esc(s.text)}</p></div>${eq}${srcNote}`;
+    else if (s.kind === 'facts') body = `${head}<div class="sos-tiles">${s.facts.map(([k, v]) => `<div class="sos-tile"><span>${ICON[k]} ${esc(t(`sos.f.${k}`))}</span><b>${esc(v)}</b></div>`).join('')}</div>${s.text ? `<div class="sos-quote"><p>${esc(s.text)}</p></div>` : ''}`;
+    else if (s.kind === 'wiki') body = `${head}<div class="sos-quote"><p>${esc(s.text)}</p></div>${eq}`;
     else if (s.kind === 'sample') body = `<div class="sos-pair">${cov(s.pair[0])}<i>↺</i>${cov(s.pair[1])}</div>${head}${eq}<p class="sos-sub">${esc(s.text)}</p>`;
     else if (s.kind === 'all') {
       const n = s.covers.length;
       body = `<div class="sos-fan">${s.covers.map((u, i) => `<div class="sos-cov" style="--r:${(i - (n - 1) / 2) * 9}deg;--y:${Math.abs(i - (n - 1) / 2) * 10}px">${u ? `<img src="${esc(img(u))}" alt="">` : ''}</div>`).join('')}</div>${head}${eq}`;
-    } else if (s.kind === 'credits') body = `${head}<div class="sos-chips">${s.roles.map((r) => `<div><span>${esc(t(`sos.r.${r.role}`))}</span>${r.names.map((n) => `<em>${esc(n)}</em>`).join('')}</div>`).join('')}</div>${srcNote}`;
+    } else if (s.kind === 'credits') body = `${head}<div class="sos-chips">${s.roles.map((r) => `<div><span>${esc(t(`sos.r.${r.role}`))}</span>${r.names.map((n) => `<em>${esc(n)}</em>`).join('')}</div>`).join('')}</div>`;
     else if (s.kind === 'outro') {
       const tr = d.track;
       body = `${cov(s.cover, 'sm')}${head}<div class="sos-stat"><div><b>${d.plays}×</b><span>${esc(t('sos.s.plays'))}</span></div><div><b>${d.minutes}</b><span>${esc(t('sos.s.minutes'))}</span></div></div>
-        <div class="sos-links">${/^[0-9A-Za-z]{22}$/.test(tr.id) ? `<a href="https://open.spotify.com/track/${esc(tr.id)}" target="_blank" rel="noopener">${esc(t('sos.spotify'))}</a>` : ''}${d.wiki?.url ? `<a class="g" href="${esc(d.wiki.url)}" target="_blank" rel="noopener">${esc(t('sos.wiki'))}</a>` : ''}</div>`;
+        <div class="sos-links">${/^[0-9A-Za-z]{22}$/.test(tr.id) ? `<a href="https://open.spotify.com/track/${esc(tr.id)}" target="_blank" rel="noopener">${esc(t('sos.spotify'))}</a>` : ''}</div>`;
     }
     return `<div class="sos-body sos-in">${body}</div>`;
   }
