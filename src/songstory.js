@@ -148,20 +148,22 @@ async function deezerHit(title, artist) {
 }
 
 // ---------------------------------------------------------------- Zusammenbauen
-// Kandidaten: die meistgehörten Songs der Woche, sonst der letzten 30 Tage, sonst insgesamt
-async function candidates(account) {
-  for (const range of ['7 days', '30 days', '100 years']) {
-    const { rows } = await query(
-      `SELECT t.id, t.name, t.artist_names AS artists, t.album_name AS album, t.album_image AS image, count(*)::int AS plays,
-              sum(p.ms_played)::bigint AS ms
-         FROM plays p JOIN tracks t ON t.id = p.track_id
-        WHERE p.user_id = $1 AND p.played_at > now() - $2::interval
-        GROUP BY t.id ORDER BY plays DESC, ms DESC LIMIT 6`,
-      [account.spotify_user_id, range],
-    );
-    if (rows.length) return rows;
-  }
-  return [];
+// Top-Song gestern (Ortszeit); hast du gestern nichts gehört, der Top-Song des letzten Tages mit Plays vor heute
+async function topSong(account) {
+  const tz = config.timezone;
+  const { rows } = await query(
+    `WITH d AS (
+       SELECT max((played_at AT TIME ZONE $2)::date) AS day FROM plays
+        WHERE user_id = $1 AND (played_at AT TIME ZONE $2)::date < (now() AT TIME ZONE $2)::date)
+     SELECT t.id, t.name, t.artist_names AS artists, t.album_name AS album, t.album_image AS image, count(*)::int AS plays,
+            sum(p.ms_played)::bigint AS ms, d.day::text AS day,
+            (d.day = (now() AT TIME ZONE $2)::date - 1) AS yesterday
+       FROM plays p JOIN tracks t ON t.id = p.track_id, d
+      WHERE p.user_id = $1 AND (p.played_at AT TIME ZONE $2)::date = d.day
+      GROUP BY t.id, d.day ORDER BY plays DESC, ms DESC, t.id LIMIT 1`,
+    [account.spotify_user_id, tz],
+  );
+  return rows[0] || null;
 }
 
 async function build(account, tr, lang) {
@@ -219,35 +221,22 @@ async function personal(account, tr) {
 }
 
 export async function songStory(account, reqLang) {
-  const list = await candidates(account);
-  if (!list.length) return { available: false };
+  const tr = await topSong(account);
+  if (!tr) return { available: false };
   const lang = LANGS.includes(reqLang) ? reqLang : LANGS.includes(account.lang) ? account.lang : 'de';
-  // Erster Song mit genug Material; höchstens 2 neue Abfragen pro Aufruf (der Rest beim nächsten Laden)
-  let built = 0;
-  let first = null;
-  for (const tr of list) {
-    const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
-    let story = hit.rows[0]?.data;
-    if (story && story.v !== 4) story = null; // ältere Fassung (lange Texte, ohne Samples aus dem Artikel) neu bauen
-    if (!story) {
-      if (built >= 2) break;
-      built++;
-      story = await build(account, tr, lang);
-      await query(
-        `INSERT INTO song_story (track_id, lang, data, checked_at) VALUES ($1, $2, $3, now())
-         ON CONFLICT (track_id, lang) DO UPDATE SET data = EXCLUDED.data, checked_at = now()`,
-        [tr.id, lang, JSON.stringify(story)],
-      );
-    }
-    first ||= { tr, story };
-    if (story.ok) return { available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), me: await personal(account, tr), ...story };
+  const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
+  let story = hit.rows[0]?.data;
+  if (story && story.v !== 4) story = null; // ältere Fassung neu bauen
+  if (!story) {
+    story = await build(account, tr, lang);
+    await query(
+      `INSERT INTO song_story (track_id, lang, data, checked_at) VALUES ($1, $2, $3, now())
+       ON CONFLICT (track_id, lang) DO UPDATE SET data = EXCLUDED.data, checked_at = now()`,
+      [tr.id, lang, JSON.stringify(story)],
+    );
   }
-  // Immer zeigen: notfalls der meistgehörte Song mit kurzer Story (Cover, Hörprobe, Steckbrief)
-  const { tr, story } = first || { tr: list[0], story: null };
-  return {
-    available: true, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), me: await personal(account, tr),
-    ...(story || { track: { id: tr.id, name: tr.name, artists: tr.artists, album: tr.album, image: tr.image, release: null }, credits: [], studio: null, recorded: null, samples: [], wiki: null }),
-  };
+  // Immer der echte Top-Song – die persönlichen Folien füllen auf, wenn über ihn wenig bekannt ist
+  return { available: true, day: tr.day, yesterday: tr.yesterday, plays: tr.plays, minutes: Math.round(Number(tr.ms) / 60000), me: await personal(account, tr), ...story };
 }
 
 /** Hörprobe eines gesampelten Songs (Deezer-ID aus der gespeicherten Story). */

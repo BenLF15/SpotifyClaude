@@ -191,7 +191,7 @@
     el.hidden = false;
     el.innerHTML = `<div class="sos-entry" role="button" tabindex="0" aria-label="${esc(t('sos.open'))}">
       ${tr.image ? `<img class="sos-ecover" src="${esc(img(tr.image))}" alt="" loading="lazy">` : '<div class="sos-ecover"></div>'}
-      <div><span class="sos-ek">${esc(t('sos.kicker'))}</span><h3>${esc(tr.name)}</h3>
+      <div><span class="sos-ek">${esc(kicker(data))}</span><h3>${esc(tr.name)}</h3>
         <p class="muted small">${esc((tr.artists || []).join(', '))} · ${esc(t('sos.plays', { n: data.plays }))}</p></div>
       <span class="sos-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>`;
     applyColor(el, tr.image);
@@ -221,6 +221,8 @@
   const gname = (g) => (I.D[`genre.${g}`] ? t(`genre.${g}`) : g);
   const country = (c) => { try { return new Intl.DisplayNames([I.locale], { type: 'region' }).of(c); } catch { return c; } };
   const dayName = (dow) => new Intl.DateTimeFormat(I.locale, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, dow))); // 2024-01-01 = Montag
+  // „gestern“ – oder das Datum, wenn gestern nichts lief
+  const kicker = (d) => (d?.yesterday || !d?.day ? t('sos.kicker') : t('sos.kickerDay', { date: new Intl.DateTimeFormat(I.locale, { day: 'numeric', month: 'long' }).format(new Date(`${d.day}T12:00:00Z`)) }));
   const ROLE_ORDER = ['writer', 'composer', 'lyricist', 'producer', 'vocals', 'instrument', 'programming', 'arranger', 'engineer', 'mix', 'mastering'];
   const STORY_ORDER = ['background', 'recording', 'composition', 'meaning', 'release', 'reception'];
 
@@ -366,7 +368,7 @@
     if (i >= st.list.length) { st.dlg.close(); return; }
     st.i = i; st.elapsed = 0; st.t0 = performance.now(); st.paused = false;
     const s = st.list[i]; const dlg = st.dlg;
-    dlg.querySelector('.sos-n').textContent = `${t('sos.kicker')} · ${i + 1}/${st.list.length}`;
+    dlg.querySelector('.sos-n').textContent = `${kicker(data)} · ${i + 1}/${st.list.length}`;
     dlg.querySelector('.sos-stage').innerHTML = slideHTML(s, data);
     dlg.querySelectorAll('.sos-bars i').forEach((b, j) => { b.style.width = j < i ? '100%' : '0'; });
     dlg.querySelector('.sos-bg').style.backgroundImage = s.cover ? `url("${img(s.cover)}")` : 'none';
