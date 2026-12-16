@@ -85,12 +85,6 @@ const sentences = (txt, max) => {
   for (const p of parts) { if ((out + p).length > max && out) break; out += p; }
   return out.trim();
 };
-async function wikiText(lang, title, artist) {
-  const page = await wikiFind(lang, title, artist);
-  if (!page) return '';
-  const d = await wikiApi(lang, `action=query&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(page)}`);
-  return Object.values(d.query?.pages || {})[0]?.extract || '';
-}
 // Welche Samples stecken im Song? Aus dem Artikeltext: „samples "X" by Y“, „interpolates …“, „Sample aus „X“ von Y“
 const SAMPLE_RE = {
   en: /\b(?:samples?|sampling|sampled|interpolat(?:es|ion of|ed)|borrows? from)\b[^.]{0,80}?["“]([^"”]{2,60})["”],?\s*(?:\([^)]*\)\s*)?(?:(?:a|the)\s+(?:\d{4}\s+)?(?:song|track|single|recording)\s+)?(?:(?:written|recorded|performed|composed)(?: and \w+)?\s+)?by\s+([A-Z][\w'’&.\- ]{1,40}?)(?=[,.;:()]|\s(?:and|from|which|as|in|on|for|that|with)\b)/g,
@@ -115,24 +109,33 @@ function sampleMentions(text, lang) {
   return out.slice(0, 4);
 }
 
+const pageText = async (l, page) => {
+  const d = await wikiApi(l, `action=query&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(page)}`);
+  return Object.values(d.query?.pages || {})[0]?.extract || '';
+};
+// Texte nur in der App-Sprache: Artikel direkt suchen, sonst über den englischen Artikel und seine Sprachlinks
 async function wikipedia(lang, title, artist) {
-  for (const l of [...new Set([lang, 'en'])]) {
-    const page = await wikiFind(l, title, artist).catch(() => null);
-    if (!page) continue;
-    const d = await wikiApi(l, `action=query&prop=extracts&explaintext=1&redirects=1&titles=${encodeURIComponent(page)}`);
-    const text = Object.values(d.query?.pages || {})[0]?.extract || '';
-    if (text.length < 300) continue;
+  const enPage = await wikiFind('en', title, artist).catch(() => null);
+  const enText = enPage ? await pageText('en', enPage).catch(() => '') : '';
+  let page = lang === 'en' ? enPage : await wikiFind(lang, title, artist).catch(() => null);
+  if (!page && enPage && lang !== 'en') {
+    const d = await wikiApi('en', `action=query&prop=langlinks&lllang=${lang}&redirects=1&titles=${encodeURIComponent(enPage)}`).catch(() => null);
+    page = Object.values(d?.query?.pages || {})[0]?.langlinks?.[0]?.['*'] || null;
+  }
+  const text = page ? (lang === 'en' ? enText : await pageText(lang, page).catch(() => '')) : '';
+  const sections = [];
+  if (text.length >= 300) {
     const chunks = text.split(/\n={2,3}\s*(.+?)\s*={2,3}\n/);
-    const sections = [{ kind: 'intro', text: sentences(chunks[0], 380) }];
+    sections.push({ kind: 'intro', text: sentences(chunks[0], 380) });
     for (let i = 1; i < chunks.length; i += 2) {
       const kind = SECTION_KIND.find(([, re]) => re.test(chunks[i].trim()))?.[0];
       const body = (chunks[i + 1] || '').trim();
-      if (kind && body.length > 120 && !sections.some((s) => s.kind === kind)) sections.push({ kind, heading: chunks[i].trim(), text: sentences(body, 400) });
+      if (kind && body.length > 120 && !sections.some((x) => x.kind === kind)) sections.push({ kind, text: sentences(body, 400) });
     }
-    const enText = l === 'en' ? text : await wikiText('en', title, artist).catch(() => '');
-    return { lang: l, page, sections, samples: [...sampleMentions(enText, 'en'), ...(l === 'de' ? sampleMentions(text, 'de') : [])] };
   }
-  return null;
+  const samples = [...sampleMentions(enText, 'en'), ...(lang === 'de' ? sampleMentions(text, 'de') : [])];
+  if (!sections.length && !samples.length) return null;
+  return { lang, sections, samples };
 }
 
 // ---------------------------------------------------------------- Deezer: Hörproben und Cover der Samples
@@ -195,7 +198,7 @@ async function build(account, tr, lang) {
     samples, wiki,
   };
   // „wenn passend“: nur zeigen, wenn es wirklich etwas zu erzählen gibt
-  story.v = 3;
+  story.v = 4;
   story.ok = Boolean(wiki?.sections?.length || samples.length || story.credits.length);
   return story;
 }
@@ -225,7 +228,7 @@ export async function songStory(account, reqLang) {
   for (const tr of list) {
     const hit = await query(`SELECT data FROM song_story WHERE track_id = $1 AND lang = $2 AND checked_at > now() - interval '14 days'`, [tr.id, lang]);
     let story = hit.rows[0]?.data;
-    if (story && story.v !== 3) story = null; // ältere Fassung (lange Texte, ohne Samples aus dem Artikel) neu bauen
+    if (story && story.v !== 4) story = null; // ältere Fassung (lange Texte, ohne Samples aus dem Artikel) neu bauen
     if (!story) {
       if (built >= 2) break;
       built++;

@@ -82,8 +82,11 @@
   const svg = (name, cls = '') => (P[name] ? `<svg class="ic ic-${name}${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" aria-hidden="true">${P[name]}</svg>` : '');
 
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: `
-    .ic{display:inline-block;width:1.2em;height:1.2em;vertical-align:-0.24em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
+    .ic{display:inline-block;width:1.2em;height:1.2em;vertical-align:-0.24em;fill:none;stroke:var(--accent,#1ed760);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
     .ic .f,.ic path.f,.ic rect.f,.ic circle.f,.ic ellipse.f,.ic g.f>*{fill:var(--accent,#1ed760);fill-opacity:.28;stroke:none}
+    .ic.on{stroke:currentColor}
+    .ic.on .f,.ic.on g.f>*{fill:currentColor;fill-opacity:.22}
+    .btn-primary .ic,.chip-btn[aria-pressed='true'] .ic,.legal-nav a.active .ic{stroke:currentColor}
     .ic-wrap{display:inline-flex;align-items:center;justify-content:center}
     .ic-wrap+.ic-sp{margin-left:.32em}` }));
 
@@ -91,6 +94,23 @@
   const keys = Object.keys(EMOJI).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const LEAD = new RegExp(`^(\\s*)(${keys.join('|')})\\uFE0F?(\\s*)`);
   const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'SELECT', 'TITLE', 'CANVAS', 'svg', 'SVG', 'CODE', 'PRE']);
+  // Steht das Icon auf einer Fläche in Akzentfarbe (Knopf, aktiver Chip …), nimmt es die Schriftfarbe an
+  let probe = null;
+  const accentColors = () => {
+    probe ||= Object.assign(document.createElement('i'), { style: 'position:absolute;visibility:hidden;color:var(--on-accent);background:var(--accent)' });
+    if (!probe.isConnected) document.body.appendChild(probe);
+    const cs = getComputedStyle(probe);
+    return { on: cs.color, bg: cs.backgroundColor };
+  };
+  function onAccent(el) {
+    const a = accentColors();
+    for (let e = el, i = 0; e && e.nodeType === 1 && i < 4; e = e.parentElement, i++) {
+      const cs = getComputedStyle(e);
+      if (cs.backgroundColor === a.bg || cs.color === a.on && a.on !== getComputedStyle(document.body).color) return true;
+      if (/gradient/.test(cs.backgroundImage) && cs.color === a.on) return true;
+    }
+    return false;
+  }
   function fix(node) {
     const m = LEAD.exec(node.nodeValue);
     if (!m) return;
@@ -98,7 +118,7 @@
     if (!parent || SKIP.has(parent.nodeName) || parent.closest?.('[contenteditable],.no-ic,svg')) return;
     const span = document.createElement('span');
     span.className = 'ic-wrap';
-    span.innerHTML = svg(EMOJI[m[2]]);
+    span.innerHTML = svg(EMOJI[m[2]], onAccent(parent) ? 'on' : '');
     const rest = node.nodeValue.slice(m[0].length);
     parent.insertBefore(document.createTextNode(m[1]), node);
     parent.insertBefore(span, node);
