@@ -554,6 +554,8 @@
     'sos.k.outro': ['Song der Woche', 'Song of the week', 'Titre de la semaine', 'Canción de la semana', 'Brano della settimana', 'Veckans låt', 'Ugens sang'],
     'sos.t.outro': ['Jetzt hörst du ihn anders', 'Now you’ll hear it differently', 'Tu l’entendras autrement', 'Ahora la oirás distinto', 'Ora lo sentirai in modo diverso', 'Nu hör du den annorlunda', 'Nu hører du den anderledes'],
     'sos.outro': ['{n}× diese Woche – und jetzt kennst du die Geschichte dahinter.', '{n}× this week – and now you know the story behind it.', '{n}× cette semaine – et maintenant tu connais son histoire.', '{n}× esta semana, y ahora conoces su historia.', '{n}× questa settimana – e ora ne conosci la storia.', '{n}× denna vecka – och nu känner du historien bakom.', '{n}× i denne uge – og nu kender du historien bag.'],
+    'sos.s.plays': ['gespielt diese Woche', 'plays this week', 'écoutes cette semaine', 'reproducciones esta semana', 'ascolti questa settimana', 'spelningar denna vecka', 'afspilninger i denne uge'],
+    'sos.s.minutes': ['Minuten zugehört', 'minutes listened', 'minutes d’écoute', 'minutos escuchados', 'minuti di ascolto', 'minuter lyssnat', 'minutter lyttet'],
     'sos.spotify': ['In Spotify öffnen', 'Open in Spotify', 'Ouvrir dans Spotify', 'Abrir en Spotify', 'Apri in Spotify', 'Öppna i Spotify', 'Åbn i Spotify'],
     'sos.wiki': ['Mehr auf Wikipedia', 'More on Wikipedia', 'Plus sur Wikipédia', 'Más en Wikipedia', 'Altro su Wikipedia', 'Mer på Wikipedia', 'Mere på Wikipedia'],
     'sos.close': ['Schließen', 'Close', 'Fermer', 'Cerrar', 'Chiudi', 'Stäng', 'Luk'],
