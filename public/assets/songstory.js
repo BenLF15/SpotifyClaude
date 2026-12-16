@@ -8,11 +8,13 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const img = (u) => (u && /^https:\/\//.test(u) ? `/img/cover?u=${encodeURIComponent(u)}` : u || '');
-  const ic = (n) => window.SpotlfyIcons?.svg(n) || '';
+  const EMO = { calendar: '📅', disc: '💿', studio: '🎛️', mic: '🎙️', hourglass: '⏳', repeat: '🔁', sliders: '🎚️', globe: '🌍', books: '📚',
+    quote: '💬', trophy: '🏆', loop: '↺', headphones: '🎧', clock: '🕰️', play: '▶', mute: '🔇', speaker: '🔊' };
+  const ic = (n) => (EMO[n] ? `<span class="sos-emo" aria-hidden="true">${EMO[n]}</span>` : '');
   const ICON = { release: 'calendar', album: 'disc', studio: 'studio', recorded: 'mic', first: 'hourglass', total: 'repeat', genre: 'sliders', country: 'globe' };
 
   const css = `
-  .sos-entry{--accent:rgb(var(--sc-l,30 215 96));position:relative;display:flex;gap:16px;align-items:center;cursor:pointer;margin:-16px;padding:16px;border-radius:inherit;overflow:hidden;isolation:isolate}
+  .sos-entry{position:relative;display:flex;gap:16px;align-items:center;cursor:pointer;margin:-16px;padding:16px;border-radius:inherit;overflow:hidden;isolation:isolate}
   .sos-entry::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 140% at 0% 50%,rgb(var(--sc) / .38),transparent 62%)}
   .sos-entry .sos-ecover{width:84px;height:84px;flex:none;border-radius:16px;object-fit:cover;background:rgb(var(--sc));box-shadow:0 10px 28px -6px rgb(var(--sc) / .7)}
   .sos-entry .sos-ek{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgb(var(--sc-l))}
@@ -21,7 +23,7 @@
   .sos-entry .sos-go{margin-left:auto;flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgb(var(--sc-l));color:#0a0c0b;box-shadow:0 6px 20px -4px rgb(var(--sc) / .8);transition:transform .2s}
   .sos-entry:hover .sos-go{transform:scale(1.07)}
   .sos-entry .sos-go svg{width:20px;height:20px;fill:currentColor;margin-left:2px}
-  dialog.sos{--accent:rgb(var(--sc-l,30 215 96));width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0a0c0b;color:#f2f4f2;overflow:hidden}
+  dialog.sos{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0a0c0b;color:#f2f4f2;overflow:hidden}
   dialog.sos::backdrop{background:#000}
   .sos-bg{position:absolute;inset:-12%;background-size:cover;background-position:center;filter:blur(60px) saturate(1.5) brightness(.45);transform:scale(1.1);transition:background-image .6s}
   .sos-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 60% at 50% 30%,rgb(var(--sc) / .35),transparent 70%),linear-gradient(180deg,rgb(10 12 11/.2),#0a0c0b 85%)}
@@ -56,11 +58,8 @@
   .sos-eq.tall{height:120px}
   .sos-big-ic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:rgb(var(--sc) / .25);border:1px solid rgb(var(--sc-l) / .35);color:rgb(var(--sc-l));font-size:30px;--accent:rgb(var(--sc-l))}
   .sos-big{font:800 clamp(3rem,16vw,5rem)/1 'Stage Display',Inter,sans-serif;color:rgb(var(--sc-l));margin:0;letter-spacing:-.03em}
-  .sos-k .ic{margin-right:6px;font-size:1.2em;vertical-align:-.3em}
-  .sos-tile .ic{margin-right:5px;font-size:1.25em;color:rgb(var(--sc-l));--accent:rgb(var(--sc-l))}
-  .sos-ib .ic{font-size:1.15rem}
-  .sos-pair i .ic{font-size:1.3rem;--accent:#0a0c0b}
-  .sos-links a .ic{vertical-align:-.25em;--accent:#0a0c0b}
+  .sos-tile .sos-emo{margin-right:5px}
+  .sos-pair i .sos-emo{font-size:1.3rem;font-weight:900}
   .sos-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .sos-tile{padding:12px 14px;border-radius:18px;background:rgb(255 255 255/.07);border:1px solid rgb(255 255 255/.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
   .sos-tile span{display:block;font-size:.7rem;color:rgb(255 255 255/.6);margin-bottom:4px}
@@ -320,7 +319,7 @@
     dlg.id = 'sos-dlg'; dlg.className = 'sos';
     dlg.innerHTML = `<div class="sos-bg"></div><div class="sos-wrap"><div class="sos-bars"></div>
       <div class="sos-top"><img class="sos-th" alt=""><div class="sos-hd"><b class="sos-name"></b><span class="sos-n"></span></div>
-        <div class="sos-ib"><button type="button" class="sos-mute"></button><button type="button" class="sos-x" aria-label="${esc(t('sos.close'))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+        <div class="sos-ib"><button type="button" class="sos-mute"></button><button type="button" class="sos-x" aria-label="${esc(t('sos.close'))}">✕</button></div></div>
       <div class="sos-stage"></div>
       <button type="button" class="sos-tap l" aria-label="${esc(t('sos.prev'))}"></button><button type="button" class="sos-tap r" aria-label="${esc(t('sos.next'))}"></button></div>`;
     document.body.appendChild(dlg);
