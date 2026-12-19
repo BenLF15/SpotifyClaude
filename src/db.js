@@ -42,11 +42,25 @@ export const pool = new pg.Pool({
   connectionString: cleanUrl(config.databaseUrl),
   ssl: sslOption(config.databaseUrl),
   max: Number.parseInt(process.env.PG_POOL_MAX || '5', 10),
+  idleTimeoutMillis: 20_000, // Neon & Co. schließen ruhende Verbindungen – nicht lange offen halten
+  connectionTimeoutMillis: 15_000,
+  keepAlive: true,
 });
 
 pool.on('error', (err) => console.error('[db] idle client error', err.message));
 
-export const query = (text, params) => pool.query(text, params);
+// Abgebrochene/kalte Verbindung (z. B. Datenbank war im Ruhezustand) → einmal kurz neu versuchen
+const TRANSIENT = /terminat|ECONNRESET|ETIMEDOUT|ECONNREFUSED|EPIPE|timeout|Connection|57P01|57P03|08006|08003|08001/i;
+export async function query(text, params) {
+  for (let i = 0; ; i++) {
+    try {
+      return await pool.query(text, params);
+    } catch (err) {
+      if (i >= 2 || !TRANSIENT.test(`${err.code || ''} ${err.message || ''}`)) throw err;
+      await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+    }
+  }
+}
 
 let migrated;
 export function migrate() {

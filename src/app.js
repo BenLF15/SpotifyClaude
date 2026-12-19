@@ -834,6 +834,19 @@ api.post(
 
 app.use('/api', api);
 
+// Letzter Fehlerfang: statt nacktem „Internal Server Error“ eine Seite, die sich selbst neu lädt
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, _next) => {
+  console.error('[http]', req.method, req.path, err.code || '', err.message);
+  if (res.headersSent) return res.end();
+  if (req.path.startsWith('/api/') || req.method !== 'GET') return res.status(500).json({ error: err.message });
+  res.status(503).set({ 'Cache-Control': 'no-store', 'Retry-After': '3' }).type('html').send(`<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3"><meta name="theme-color" content="#0a0c0b"><title>Spotlfy</title>
+<style>:root{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0c0b;color:#b4bcb6;font:15px system-ui,sans-serif}
+i{width:28px;height:28px;border:3px solid #1ed76033;border-top-color:#1ed760;border-radius:50%;display:block;margin:0 auto 14px;animation:r .8s linear infinite}@keyframes r{to{transform:rotate(1turn)}}</style>
+</head><body><div><i></i>Spotlfy …</div></body></html>`);
+});
+
 // ---------------------------------------------------------------- Start
 
 await migrate();

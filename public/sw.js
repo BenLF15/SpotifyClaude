@@ -112,7 +112,7 @@ self.addEventListener('fetch', (event) => {
   }
   if (req.mode === 'navigate') {
     if (url.pathname !== '/') {
-      event.respondWith(fetch(req).catch(() => new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+      event.respondWith(fetch(req).then((res) => (res.status >= 500 ? caches.match('/', { cacheName: SHELL }).then((c) => c || res) : res)).catch(() => new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
       return;
     }
     // App-Seite: bei schwachem Netz nach kurzer Zeit (oder sofort) aus dem Speicher öffnen
@@ -140,7 +140,7 @@ self.addEventListener('fetch', (event) => {
       const first = await Promise.race([live.catch(() => null), timeout]);
       clearTimeout(timer);
       if (!first) net.slowUntil = Math.max(net.slowUntil, Date.now() + 60_000);
-      return first || cached;
+      return first && first.status < 500 ? first : cached;
     })());
     return;
   }
