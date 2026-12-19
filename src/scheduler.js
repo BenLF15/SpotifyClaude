@@ -105,12 +105,12 @@ async function tick() {
     console.error('[push] Fehler:', err.message);
   }
   try {
-    // Eigene Genre-Einordnung: pro Minute bis zu 20 neue Künstler (MusicBrainz: 1 Anfrage/s)
-    const g = await classifyPendingArtists({ limit: 20 });
+    // Eigene Genre-Einordnung: pro Lauf bis zu 120 neue Künstler (MusicBrainz: 1 Anfrage/s)
+    const g = await classifyPendingArtists({ limit: 120 });
     if (g.checked) console.log(`[genres] ${g.checked} Künstler geprüft, ${g.classified} eingeordnet`);
-    // Musik-Weltkarte: Herkunftsländer nachtragen, solange noch Zeit in dieser Minute ist
-    if (g.checked < 10) {
-      const c = await fillArtistCountries({ limit: 20 - g.checked });
+    // Musik-Weltkarte: Herkunftsländer nachtragen, wenn noch Luft ist
+    if (g.checked < 60) {
+      const c = await fillArtistCountries({ limit: 120 - g.checked });
       if (c.checked) console.log(`[weltkarte] ${c.checked} Künstler geprüft, ${c.found} mit Land`);
     }
   } catch (err) {
@@ -127,7 +127,9 @@ export function startScheduler() {
   }
   console.log(`[scheduler] aktiv – Sync alle ${config.syncIntervalMinutes} Minuten`);
   setTimeout(tick, 5_000); // direkt nach dem Start nachholen
-  setInterval(tick, 60_000).unref?.();
+  // Nur alle SYNC_INTERVAL_MINUTES an die Datenbank: dazwischen darf sie (z. B. Neon) schlafen,
+  // sonst läuft sie rund um die Uhr und das Rechenzeit-Kontingent ist schnell aufgebraucht.
+  setInterval(tick, config.syncIntervalMinutes * 60_000).unref?.();
 
   if (config.keepAliveUrl) {
     // Render-Free-Services schlafen nach ~15 Min. ohne Anfragen ein. Ein Ping über die
