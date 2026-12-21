@@ -69,5 +69,8 @@ if (missing.length) {
       msg += '\n\nDie Datenbank ist nicht erreichbar. Prüfe DATABASE_URL (in Render die „Internal Database URL“ verwenden, Datenbank und Web Service in derselben Region).';
     }
     startSetupServer({ error: msg });
+    // Datenbank evtl. nur vorübergehend weg (Kontingent, Wartung): nach 60 s beenden,
+    // Render startet den Dienst neu und versucht es erneut.
+    setTimeout(() => process.exit(1), 60_000).unref?.();
   }
 }
